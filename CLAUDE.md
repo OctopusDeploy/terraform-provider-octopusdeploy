@@ -15,10 +15,10 @@ make build
 make docs
 
 # Run unit tests
-go test -i $(go list ./... | grep -v 'vendor') || exit 1
+make test
 
-# Run acceptance tests (requires running Octopus Deploy instance)
-TF_ACC=1 go test ./... -v -timeout 120m
+# Run acceptance tests against a local Octopus (needs LICENSE)
+make testacc-up && make testacc TESTS='^TestName$'
 
 # Run specific test(s) with BYO Octopus instance
 TF_ACC_LOCAL=1 OCTOPUS_URL='http://localhost:<port>' OCTOPUS_APIKEY='<key>' \

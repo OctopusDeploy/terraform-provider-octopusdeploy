@@ -1,0 +1,49 @@
+# A long-lived Octopus Server for running acceptance tests locally against TF_ACC_LOCAL.
+#
+# Starting Octopus takes several minutes (longer on arm64, where the amd64 image runs under emulation). Running tests
+# with -createSharedContainer=true pays that cost on every `go test`; this stack pays it once.
+#
+#   make testacc-up                     # start, and wait until Octopus is ready
+#   make testacc TESTS='^TestAccFoo$'   # run tests against it
+#   make testacc-down                   # stop and delete all data
+#
+# Keep the Octopus environment in step with TestMain in octopusdeploy_framework/testing_container_test.go and the
+# version with OCTOTESTVERSION in .github/workflows/integration-tests.yaml.
+
+name: terraform-provider-octopusdeploy-testacc
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "Password01!"
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-U", "sa", "-P", "Password01!", "-Q", "select 1"]
+      interval: 5s
+      retries: 30
+
+  octopus:
+    image: ${OCTOTESTIMAGEURL:-docker.packages.octopushq.com/octopusdeploy/octopusdeploy}:${OCTOTESTVERSION:-2026.4.12760}
+    platform: linux/amd64
+    depends_on:
+      mssql:
+        condition: service_healthy
+    ports:
+      - "${OCTOTESTPORT:-18080}:8080"
+    environment:
+      ACCEPT_EULA: "Y"
+      DB_CONNECTION_STRING: "Server=mssql,1433;Database=OctopusDeploy;User=sa;Password=Password01!"
+      ADMIN_API_KEY: "API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345"
+      ADMIN_USERNAME: "admin"
+      ADMIN_PASSWORD: "Password01!"
+      OCTOPUS_SERVER_BASE64_LICENSE: "${LICENSE:?Set LICENSE to a base64 encoded Octopus license}"
+      ENABLE_USAGE: "N"
+      DISABLE_DIND: "Y"
+      DISABLE_RATE_LIMITING: "Y"
+      OCTOPUS__FeatureToggles__DeploymentFreezeByTenantFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__ExternalOidcFeedsFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__OidcClaimConditionsFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__RateLimitingV2FeatureToggle: "true"
+      OCTOPUS__FeatureToggles__WebhookTriggersFeatureToggle: "true"
