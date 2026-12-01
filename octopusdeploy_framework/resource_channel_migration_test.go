@@ -2,10 +2,13 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/channels"
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 )
@@ -13,30 +16,44 @@ import (
 func TestChannelResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	useRegistryProviders(t)
 
+	suffix := acctest.RandStringFromCharSet(8, acctest.CharSetAlpha)
+
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testChannelDestroy,
 		Steps: []resource.TestStep{
 			{
-				ExternalProviders: map[string]resource.ExternalProvider{
-					"octopusdeploy": {
-						VersionConstraint: "1.3.1",
-						Source:            "OctopusDeploy/octopusdeploy",
-					},
-				},
-				Config: channelConfig,
+				ExternalProviders: releasedProvider("1.3.1"),
+				Config:            channelConfig(suffix),
 			},
 			{
 				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   updatedChannelConfig,
+				Config:                   channelConfig(suffix),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						// Lifecycles get the documented v1.3.12 retention change, so only the channel must be unchanged.
+						plancheck.ExpectResourceAction("octopusdeploy_channel.test_channel", plancheck.ResourceActionNoop),
+					},
+				},
+			},
+			{
+				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+				Config:                   updatedChannelConfig(suffix),
 				Check: resource.ComposeTestCheckFunc(
-					testChannelUpdated(t),
+					testChannelUpdated(t, suffix),
 				),
 			},
 		},
 	})
 }
 
-const channelConfig = `
+func channelConfig(suffix string) string {
+	return strings.NewReplacer(
+		"Test Lifecycle", "Test Lifecycle "+suffix,
+		"Custom Lifecycle", "Custom Lifecycle "+suffix,
+		"Test Project Group", "Test Project Group "+suffix,
+		"test-tagset", "test-tagset-"+suffix,
+		"\"Test Project\"", "\"Test Project "+suffix+"\"",
+	).Replace(`
 	resource "octopusdeploy_lifecycle" "test_lifecycle" {
 	  name = "Test Lifecycle"
 	  description = "Test lifecycle for channel migration"
@@ -83,9 +100,17 @@ const channelConfig = `
 	  lifecycle_id = octopusdeploy_lifecycle.custom_lifecycle.id
 	  is_default   = false
 	  tenant_tags  = [octopusdeploy_tag.test_tag1.canonical_tag_name, octopusdeploy_tag.test_tag2.canonical_tag_name]
-	}`
+	}`)
+}
 
-const updatedChannelConfig = `
+func updatedChannelConfig(suffix string) string {
+	return strings.NewReplacer(
+		"Test Lifecycle", "Test Lifecycle "+suffix,
+		"Custom Lifecycle", "Custom Lifecycle "+suffix,
+		"Test Project Group", "Test Project Group "+suffix,
+		"test-tagset", "test-tagset-"+suffix,
+		"\"Test Project\"", "\"Test Project "+suffix+"\"",
+	).Replace(`
 	resource "octopusdeploy_lifecycle" "test_lifecycle" {
 	  name = "Test Lifecycle"
 	  description = "Test lifecycle for channel migration"
@@ -144,9 +169,10 @@ const updatedChannelConfig = `
 	      description = "A custom field"
 	    }
 	  ]
-	}`
+	}`)
+}
 
-func testChannelUpdated(t *testing.T) resource.TestCheckFunc {
+func testChannelUpdated(t *testing.T, suffix string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		channelId := s.RootModule().Resources["octopusdeploy_channel.test_channel"].Primary.ID
 		channel, err := channels.GetByID(octoClient, octoClient.GetSpaceID(), channelId)
@@ -164,7 +190,7 @@ func testChannelUpdated(t *testing.T) resource.TestCheckFunc {
 		assert.Equal(t, lifecycleID, channel.LifecycleID, "Lifecycle ID did not match expected value")
 		assert.False(t, channel.IsDefault, "Channel should not be default")
 
-		expectedTenantTags := []string{"test-tagset/tag1", "test-tagset/tag3"}
+		expectedTenantTags := []string{"test-tagset-" + suffix + "/tag1", "test-tagset-" + suffix + "/tag3"}
 		assert.ElementsMatch(t, expectedTenantTags, channel.TenantTags, "Tenant tags should match expected values")
 
 		assert.Len(t, channel.CustomFieldDefinitions, 1, "Channel should have one custom field definition")
