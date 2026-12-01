@@ -1,15 +1,107 @@
 package octopusdeploy_framework
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
-	"github.com/stretchr/testify/assert"
+	"net/http"
+	"net/http/httptest"
 	"testing"
+
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
+	frameworkresource "github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/tagsets"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
+
+func TestTagUpdatePreservesID(t *testing.T) {
+	const (
+		spaceID    = "Spaces-1"
+		tagSetID   = "TagSets-1"
+		tagID      = tagSetID + "/Tags-1"
+		oldColor   = "#6e6e6e"
+		newColor   = "#ff0000"
+		tagSetPath = "/api/" + spaceID + "/tagsets/" + tagSetID
+	)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case req.Method == http.MethodGet && (req.URL.Path == "/api" || req.URL.Path == "/api/" || req.URL.Path == "/api/"+spaceID):
+			fmt.Fprint(w, `{"Links":{}}`)
+		case req.Method == http.MethodGet && req.URL.Path == tagSetPath:
+			fmt.Fprintf(w, `{"Id":%q,"SpaceId":%q,"Tags":[{"Id":%q,"Name":"Production","Color":%q}]}`, tagSetID, spaceID, tagID, oldColor)
+		case req.Method == http.MethodPut && req.URL.Path == tagSetPath:
+			var updatedTagSet tagsets.TagSet
+			if err := json.NewDecoder(req.Body).Decode(&updatedTagSet); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			if len(updatedTagSet.Tags) != 1 {
+				t.Errorf("PUT contains %d tags, want 1", len(updatedTagSet.Tags))
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			tag := updatedTagSet.Tags[0]
+			if tag.ID != tagID || tag.Color != newColor {
+				t.Errorf("PUT tag has ID %q and color %q, want ID %q and color %q", tag.ID, tag.Color, tagID, newColor)
+				w.WriteHeader(http.StatusForbidden)
+				fmt.Fprint(w, `{"ErrorMessage":"Unexpected tag update"}`)
+				return
+			}
+			json.NewEncoder(w).Encode(updatedTagSet)
+		default:
+			t.Errorf("unexpected request: %s %s", req.Method, req.URL.Path)
+			http.NotFound(w, req)
+		}
+	}))
+	defer server.Close()
+
+	ctx := context.Background()
+	config := &Config{Address: server.URL, ApiKey: "API-ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+	octopusClient, err := getClientForSpace(config, ctx, spaceID)
+	require.NoError(t, err)
+	config.Client = octopusClient
+	tagResource := &tagTypeResource{Config: config}
+
+	schema := schemas.TagSchema{}.GetResourceSchema()
+	req := frameworkresource.UpdateRequest{
+		State: tfsdk.State{Schema: schema},
+		Plan:  tfsdk.Plan{Schema: schema},
+	}
+	state := schemas.TagResourceModel{
+		ResourceModel: schemas.ResourceModel{ID: types.StringValue(tagID)},
+		Name:          types.StringValue("Production"),
+		Color:         types.StringValue(oldColor),
+		TagSetId:      types.StringValue(tagSetID),
+		TagSetSpaceId: types.StringValue(spaceID),
+	}
+	diags := req.State.Set(ctx, state)
+	require.False(t, diags.HasError(), "%v", diags)
+
+	plan := state
+	plan.ID = types.StringUnknown()
+	plan.Color = types.StringValue(newColor)
+	diags = req.Plan.Set(ctx, plan)
+	require.False(t, diags.HasError(), "%v", diags)
+
+	resp := frameworkresource.UpdateResponse{State: req.State}
+	tagResource.Update(ctx, req, &resp)
+	require.False(t, resp.Diagnostics.HasError(), "%v", resp.Diagnostics)
+
+	var updated schemas.TagResourceModel
+	diags = resp.State.Get(ctx, &updated)
+	require.False(t, diags.HasError(), "%v", diags)
+	assert.Equal(t, tagID, updated.ID.ValueString())
+	assert.Equal(t, newColor, updated.Color.ValueString())
+}
 
 func TestAccTag(t *testing.T) {
 	tagSetName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
