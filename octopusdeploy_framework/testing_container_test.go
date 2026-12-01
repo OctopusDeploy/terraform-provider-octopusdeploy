@@ -23,12 +23,22 @@ var sqlServerContainer *test.MysqlContainer
 var err error
 var customTestEnvironment = map[string]string{}
 
+// acceptanceTestNamePattern matches tests that need an Octopus instance; they are skipped when there is none.
+const acceptanceTestNamePattern = `^TestAcc|_UpgradeFromSDK_`
+
 func TestMain(m *testing.M) {
 	flag.Parse() // Parse the flags
-	err := os.Setenv("TF_ACC", "1")
-	if err != nil {
-		log.Printf("Failed to set OCTOPUS_URL env: (%s)", err.Error())
-		return
+
+	// Only enable acceptance tests when there is an Octopus instance, so plain `go test` runs just the unit tests.
+	if *createSharedContainer || os.Getenv("TF_ACC_LOCAL") != "" {
+		if err := os.Setenv("TF_ACC", "1"); err != nil {
+			log.Fatalf("Failed to set TF_ACC env: (%s)", err.Error())
+		}
+	} else if flag.Lookup("test.skip").Value.String() == "" {
+		// Many acceptance tests use the client before resource.Test can skip them.
+		if err := flag.Set("test.skip", acceptanceTestNamePattern); err != nil {
+			log.Fatalf("Failed to skip acceptance tests: (%s)", err.Error())
+		}
 	}
 	if *createSharedContainer {
 
