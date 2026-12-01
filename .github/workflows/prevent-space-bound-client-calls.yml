@@ -1,0 +1,21 @@
+name: Prevent Space-Bound Client Calls
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - '**'
+
+jobs:
+  check-space-bound-client-calls:
+    name: Prevent Space-Bound Client Calls
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for new client.<Service>.GetByID / DeleteByID calls
+        run: ci-scripts/helpers/check_space_bound_client_calls.sh
