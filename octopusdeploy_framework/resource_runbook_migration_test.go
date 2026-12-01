@@ -2,7 +2,6 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/runbooks"
@@ -16,7 +15,7 @@ import (
 
 func TestRunbookResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	internaltest.SkipCI(t, "'octopusdeploy_runbook.runbook1' - expected NoOp, got action(s): [update]")
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resource.Test(t, resource.TestCase{

@@ -2,7 +2,6 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/channels"
@@ -12,7 +11,7 @@ import (
 )
 
 func TestChannelResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testChannelDestroy,

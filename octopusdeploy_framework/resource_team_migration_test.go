@@ -2,7 +2,6 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
@@ -14,7 +13,7 @@ import (
 )
 
 func TestTeamResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -51,7 +50,7 @@ func TestTeamResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 }
 
 func TestTeamResource_UpgradeFromSDK_ToPluginFramework_WithUserRole(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)

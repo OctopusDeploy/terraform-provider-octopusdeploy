@@ -5,12 +5,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
-	"os"
 	"testing"
 )
 
 func TestScopedUserRoleResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
 	userRoleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -45,7 +44,7 @@ func TestScopedUserRoleResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 }
 
 func TestScopedUserRoleResource_UpgradeFromSDK_ToPluginFramework_WithScopes(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
 	userRoleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
