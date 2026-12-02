@@ -156,6 +156,9 @@ func updateTeamConfigWithSystemLevelUserRole(spaceID, name, description, userRol
 	resource "octopusdeploy_user_role" "user_role2" {
 		granted_system_permissions = ["SpaceCreate"]
 		name = "%s - system"
+
+		# Deleting two user roles at once can deadlock Octopus Server, so delete them one at a time.
+		depends_on = [octopusdeploy_user_role.user_role1]
 	}
 
 	resource "octopusdeploy_team" "team1" {
