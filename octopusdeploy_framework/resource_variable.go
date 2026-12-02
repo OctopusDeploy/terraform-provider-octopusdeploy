@@ -285,9 +285,8 @@ func mapVariableToState(data *schemas.VariableTypeResourceModel, variable *varia
 	data.SpaceID = types.StringValue(variable.SpaceID)
 	data.Name = types.StringValue(variable.Name)
 	data.Description = types.StringValue(variable.Description)
-	if !data.IsEditable.IsNull() {
-		data.IsEditable = types.BoolValue(variable.IsEditable)
-	}
+	// is_editable is deliberately not read back: the API's IsEditable reflects the calling user's permissions,
+	// not the variable, so copying it caused perpetual diffs for view-only callers (#303).
 	if !data.IsSensitive.IsNull() {
 		data.IsSensitive = types.BoolValue(variable.IsSensitive)
 	}
