@@ -1,11 +1,15 @@
 package schemas
 
 import (
+	"context"
 	"testing"
 
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func kubernetesClusterContainerList(feedID string, image string) types.List {
@@ -33,6 +37,25 @@ func TestKubernetesClusterDeploymentTargetModelDropSdkBlocks(t *testing.T) {
 	configured.DropSdkBlocks()
 	assert.True(t, configured.Endpoint.IsNull())
 	assert.Equal(t, kubernetesClusterContainerList("Feeds-1", "image"), configured.Container)
+}
+
+func TestIsSdkFilledEndpoint(t *testing.T) {
+	sdkFilled, diags := FlattenDeploymentTargetEndpointElement(machines.NewCloudRegionEndpoint())
+	require.False(t, diags.HasError())
+	assert.True(t, IsSdkFilledEndpoint(sdkFilled), "the SDK wrote every endpoint value")
+
+	attributeTypes := GetDeploymentTargetEndpointAttributeTypes()
+	values := map[string]attr.Value{}
+	for name, attributeType := range attributeTypes {
+		value, err := attributeType.ValueFromTerraform(context.Background(), tftypes.NewValue(attributeType.TerraformType(context.Background()), nil))
+		require.NoError(t, err)
+		values[name] = value
+	}
+	values["communication_style"] = types.StringValue("None")
+	configured := types.ListValueMust(types.ObjectType{AttrTypes: attributeTypes}, []attr.Value{types.ObjectValueMust(attributeTypes, values)})
+	assert.False(t, IsSdkFilledEndpoint(configured), "a configured endpoint leaves values null")
+
+	assert.False(t, IsSdkFilledEndpoint(types.ListNull(types.ObjectType{AttrTypes: attributeTypes})))
 }
 
 func TestOfflinePackageDropDeploymentTargetModelDropSdkBlocks(t *testing.T) {

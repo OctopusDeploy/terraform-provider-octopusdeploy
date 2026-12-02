@@ -30,12 +30,18 @@ func readDeploymentTarget(ctx context.Context, config *Config, resp *resource.Re
 	return deploymentTarget
 }
 
-// dropSdkWrittenBlocks calls drop, which empties the blocks the SDK filled in from the API, when the state was last
-// written by the SDK. The resource marks the state it writes, so this happens once.
-func dropSdkWrittenBlocks(ctx context.Context, private util.PrivateStateGetter, drop func()) diag.Diagnostics {
+// sdkFilledBlocks is a deployment target model with blocks the SDK filled in from the API.
+type sdkFilledBlocks interface {
+	HasSdkFilledBlocks() bool
+	DropSdkBlocks()
+}
+
+// dropSdkWrittenBlocks empties the blocks the SDK filled in from the API when the state was last written by the SDK,
+// or when they hold SDK values anyway (a 1.22.1 refresh after a rollback keeps the private state mark).
+func dropSdkWrittenBlocks(ctx context.Context, private util.PrivateStateGetter, model sdkFilledBlocks) diag.Diagnostics {
 	sdkWritten, diags := util.IsSdkWrittenState(ctx, private)
-	if sdkWritten && !diags.HasError() {
-		drop()
+	if !diags.HasError() && (sdkWritten || model.HasSdkFilledBlocks()) {
+		model.DropSdkBlocks()
 	}
 	return diags
 }

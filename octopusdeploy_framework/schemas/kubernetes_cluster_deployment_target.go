@@ -383,6 +383,12 @@ func (s KubernetesClusterDeploymentTargetSchema) GetDatasourceSchema() datasourc
 	}
 }
 
+// HasSdkFilledBlocks reports whether the blocks hold values the SDK filled in, even in state marked as written by the
+// Framework: a refresh with the SDK after a rollback keeps the mark.
+func (m *KubernetesClusterDeploymentTargetModel) HasSdkFilledBlocks() bool {
+	return IsSdkFilledEndpoint(m.Endpoint)
+}
+
 // DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK. On top of endpoint, the
 // SDK filled container in when it was not configured, so a container holding no value is emptied.
 func (m *KubernetesClusterDeploymentTargetModel) DropSdkBlocks() {

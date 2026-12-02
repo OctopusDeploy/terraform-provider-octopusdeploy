@@ -68,7 +68,7 @@ func (r *listeningTentacleDeploymentTargetResource) Read(ctx context.Context, re
 
 	util.Reading(ctx, listeningTentacleDeploymentTargetDescription, state.ID.ValueString())
 
-	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

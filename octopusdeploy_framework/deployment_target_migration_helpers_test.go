@@ -20,10 +20,21 @@ import (
 // testDeploymentTargetMigration manages one target of resourceType, named "target", that sets attributes, next to the
 // resources dependencies returns for a random name. It applies the configuration with release 1.22.1 and expects this
 // build to plan no change. It then renames the target with this build, so the Framework writes the state, and expects
-// 1.22.1 to plan no change for it, which is what a rollback sees.
+// 1.22.1 to plan no change for it, which is what a rollback sees. That 1.22.1 apply saves its refreshed state, and this
+// build is expected to plan no change for it either, which is what upgrading again sees.
 func testDeploymentTargetMigration(t *testing.T, resourceType string, dependencies func(name string) string, attributes string) {
 	t.Helper()
+	testDeploymentTargetMigrationSteps(t, resourceType, dependencies, attributes, true)
+}
+
+// testDeploymentTargetMigrationSteps is testDeploymentTargetMigration, where upgradeAgain says whether to check the
+// final upgrade again.
+func testDeploymentTargetMigrationSteps(t *testing.T, resourceType string, dependencies func(name string) string, attributes string, upgradeAgain bool) {
+	t.Helper()
 	useRegistryProviders(t)
+	// This build runs under the released provider's source address, so the state it writes names the provider 1.22.1
+	// is installed under, and the rollback step can read it.
+	t.Setenv("TF_ACC_PROVIDER_NAMESPACE", "octopusdeploy")
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	config := func(targetName string) string {
@@ -33,31 +44,53 @@ func testDeploymentTargetMigration(t *testing.T, resourceType string, dependenci
 			%s
 		}`, resourceType, targetName, attributes)
 	}
+	thisBuild := func(targetName string) string {
+		return `
+		terraform {
+			required_providers {
+				octopusdeploy = {
+					source = "octopusdeploy/octopusdeploy"
+				}
+			}
+		}` + config(targetName)
+	}
 	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+
+	steps := []resource.TestStep{
+		{
+			ExternalProviders: releasedProvider("1.22.1"),
+			Config:            config("target " + name),
+		},
+		{
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			Config:                   thisBuild("target " + name),
+			ConfigPlanChecks:         emptyPlan,
+		},
+		{
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			Config:                   thisBuild("renamed " + name),
+		},
+		{
+			ExternalProviders: releasedProvider("1.22.1"),
+			Config:            config("renamed " + name),
+			ConfigPlanChecks:  emptyPlan,
+		},
+	}
+	if upgradeAgain {
+		// Only the target is checked: the dependencies (accounts) are not part of this group.
+		steps = append(steps, resource.TestStep{
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			Config:                   thisBuild("renamed " + name),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction(resourceType+".target", plancheck.ResourceActionNoop),
+			}},
+		})
+	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:     func() { TestAccPreCheck(t) },
 		CheckDestroy: testAccDeploymentTargetsDestroyed(resourceType),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config("target " + name),
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config("target " + name),
-				ConfigPlanChecks:         emptyPlan,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config("renamed " + name),
-			},
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config("renamed " + name),
-				ConfigPlanChecks:  emptyPlan,
-			},
-		},
+		Steps:        steps,
 	})
 }
 

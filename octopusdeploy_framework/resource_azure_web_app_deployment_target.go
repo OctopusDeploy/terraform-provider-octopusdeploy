@@ -68,7 +68,7 @@ func (r *azureWebAppDeploymentTargetResource) Read(ctx context.Context, req reso
 
 	util.Reading(ctx, azureWebAppDeploymentTargetDescription, state.ID.ValueString())
 
-	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

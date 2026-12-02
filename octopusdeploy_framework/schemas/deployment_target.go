@@ -36,6 +36,33 @@ func DropSdkEndpoint() types.List {
 	return types.ListNull(GetDeploymentTargetEndpointListType().ElemType)
 }
 
+// sdkEndpointAttributes are the endpoint attributes the SDK always wrote. A configured endpoint leaves most of them
+// null, so an endpoint holding all of them was filled in by the SDK, for example by a refresh after a rollback.
+var sdkEndpointAttributes = []string{
+	"aad_client_credential_secret", "aad_credential_type", "aad_user_credential_username", "account_id",
+	"applications_directory", "certificate_signature_algorithm", "certificate_store_location",
+	"certificate_store_name", "client_certificate_variable", "cloud_service_name", "cluster_certificate",
+	"cluster_certificate_path", "communication_style", "connection_endpoint", "container_options",
+	"default_worker_pool_id", "dot_net_core_platform", "fingerprint", "host", "id", "namespace", "port",
+	"resource_group_name", "running_in_container", "security_mode", "server_certificate_thumbprint",
+	"skip_tls_verification", "slot", "storage_account_name", "swap_if_possible", "thumbprint",
+	"use_current_instance_count", "web_app_name", "web_app_slot_name", "working_directory",
+}
+
+// IsSdkFilledEndpoint reports whether an endpoint block holds every value the SDK wrote.
+func IsSdkFilledEndpoint(endpoint types.List) bool {
+	values := firstListObject(endpoint)
+	if values == nil {
+		return false
+	}
+	for _, name := range sdkEndpointAttributes {
+		if value, ok := values[name]; !ok || value.IsNull() || value.IsUnknown() {
+			return false
+		}
+	}
+	return true
+}
+
 // DropSdkTentacleVersionDetails empties a tentacle_version_details block read from SDK state.
 func DropSdkTentacleVersionDetails() types.List {
 	return types.ListNull(GetTentacleVersionDetailsListType().ElemType)

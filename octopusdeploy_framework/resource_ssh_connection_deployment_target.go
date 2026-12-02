@@ -68,7 +68,7 @@ func (r *sshConnectionDeploymentTargetResource) Read(ctx context.Context, req re
 
 	util.Reading(ctx, sshConnectionDeploymentTargetDescription, state.ID.ValueString())
 
-	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

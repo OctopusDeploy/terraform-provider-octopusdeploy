@@ -68,7 +68,7 @@ func (r *offlinePackageDropDeploymentTargetResource) Read(ctx context.Context, r
 
 	util.Reading(ctx, offlinePackageDropDeploymentTargetDescription, state.ID.ValueString())
 
-	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

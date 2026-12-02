@@ -68,7 +68,7 @@ func (r *cloudRegionDeploymentTargetResource) Read(ctx context.Context, req reso
 
 	util.Reading(ctx, cloudRegionDeploymentTargetDescription, state.ID.ValueString())
 
-	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

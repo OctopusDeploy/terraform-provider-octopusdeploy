@@ -24,6 +24,12 @@ type CloudRegionDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// HasSdkFilledBlocks reports whether the blocks hold values the SDK filled in, even in state marked as written by the
+// Framework: a refresh with the SDK after a rollback keeps the mark.
+func (m *CloudRegionDeploymentTargetModel) HasSdkFilledBlocks() bool {
+	return IsSdkFilledEndpoint(m.Endpoint)
+}
+
 // DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
 func (m *CloudRegionDeploymentTargetModel) DropSdkBlocks() {
 	m.Endpoint = DropSdkEndpoint()

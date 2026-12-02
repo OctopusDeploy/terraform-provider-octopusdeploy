@@ -34,6 +34,12 @@ type ListeningTentacleDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// HasSdkFilledBlocks reports whether the blocks hold values the SDK filled in. Nothing tells a refreshed
+// tentacle_version_details apart from a configured one, so this is always false.
+func (m *ListeningTentacleDeploymentTargetModel) HasSdkFilledBlocks() bool {
+	return false
+}
+
 // DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
 func (m *ListeningTentacleDeploymentTargetModel) DropSdkBlocks() {
 	m.TentacleVersionDetails = DropSdkTentacleVersionDetails()

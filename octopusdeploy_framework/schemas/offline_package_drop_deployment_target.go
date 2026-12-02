@@ -80,6 +80,12 @@ func (s OfflinePackageDropDeploymentTargetSchema) GetDatasourceSchema() datasour
 	}
 }
 
+// HasSdkFilledBlocks reports whether the blocks hold values the SDK filled in, even in state marked as written by the
+// Framework: a refresh with the SDK after a rollback keeps the mark.
+func (m *OfflinePackageDropDeploymentTargetModel) HasSdkFilledBlocks() bool {
+	return IsSdkFilledEndpoint(m.Endpoint)
+}
+
 // DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK. On top of endpoint, the
 // SDK filled destination in with the server default when it was not configured, so a destination holding only that
 // default is emptied.

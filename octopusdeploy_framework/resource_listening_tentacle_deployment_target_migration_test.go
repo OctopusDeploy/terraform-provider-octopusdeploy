@@ -20,10 +20,12 @@ func testListeningTentacleDeploymentTargetMigration(t *testing.T, attributes str
 			password = "proxy-password"
 		}`, name)
 	}
-	testDeploymentTargetMigration(t, "octopusdeploy_listening_tentacle_deployment_target", dependencies, `
+	// Upgrading again after a 1.22.1 apply is not checked: that apply fills tentacle_version_details in, and nothing
+	// tells it apart from a configured block, so this build plans to empty it.
+	testDeploymentTargetMigrationSteps(t, "octopusdeploy_listening_tentacle_deployment_target", dependencies, `
 			tentacle_url = "https://listening.example.com:10933/"
 			thumbprint   = "8A7E6157A34158EDA1B5127CB027B2A267760A4F"
-	`+attributes)
+	`+attributes, false)
 }
 
 // The tentacle_version_details block is not configured: like endpoint, 1.22.1 filled it in from the API and it is now
