@@ -19,7 +19,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_kubernetes_cluster_deployment_targets":           dataSourceKubernetesClusterDeploymentTargets(),
 			"octopusdeploy_teams":                                           dataSourceTeams(),
 			"octopusdeploy_user_roles":                                      dataSourceUserRoles(),
-			"octopusdeploy_worker_pools":                                    dataSourceWorkerPools(),
 		},
 		ResourcesMap: map[string]*schema.Resource{
 			"octopusdeploy_azure_cloud_service_deployment_target":          resourceAzureCloudServiceDeploymentTarget(),
