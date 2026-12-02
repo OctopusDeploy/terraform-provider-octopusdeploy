@@ -98,6 +98,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewSpaceDefaultLifecycleReleaseRetentionPoliciesDataSource,
 		NewSpaceDefaultLifecycleTentacleRetentionPoliciesDataSource,
 		NewSpaceDefaultRunbookRetentionPoliciesDataSource,
+		NewCloudRegionDeploymentTargetsDataSource,
 	}
 }
 
@@ -193,6 +194,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewPlatformHubVersionControlUsernamePasswordSettingsResource,
 		NewPlatformHubVersionControlAnonymousSettingsResource,
 		NewBuiltInRateLimitingPolicyResource,
+		NewCloudRegionDeploymentTargetResource,
 	}
 }
 
