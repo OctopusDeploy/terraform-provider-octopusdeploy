@@ -194,3 +194,34 @@ func testAccTokenAccountImportStateIdFunc(resourceName string) resource.ImportSt
 		return rs.Primary.ID, nil
 	}
 }
+
+// An empty description is kept as configured, so it does not show a diff after apply or refresh.
+func TestAccOctopusDeployTokenAccountEmptyDescription(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_token_account." + localName
+	config := fmt.Sprintf(`resource "octopusdeploy_token_account" "%s" {
+		name        = "%s"
+		description = ""
+		token       = "token-value"
+	}`, localName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha))
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccTokenAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr(prefix, "description", ""),
+			},
+			{
+				RefreshState: true,
+				Check:        resource.TestCheckResourceAttr(prefix, "description", ""),
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
+			},
+		},
+	})
+}

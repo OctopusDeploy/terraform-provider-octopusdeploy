@@ -1,19 +1,3 @@
-# Migrating an SDKv2 type to the Plugin Framework
-
-A migration must not change customers' HCL, state or plans. One type per PR.
-
-1. Make sure acceptance tests cover the SDK resource (create, update, import, every block) before porting.
-2. Port with the same schema: keep blocks as blocks, and keep `Required`/`Optional`/`Computed` flags as they are.
-   Run `make docs`; the docs diff for the type should only show `id` moving to Read-Only and block `Max: N` (replace
-   it with a list or set size validator).
-3. Add a migration test, following
-   [HashiCorp's guide](https://developer.hashicorp.com/terraform/plugin/framework/migrating/testing): apply with
-   `releasedProvider("<last SDK release>")` after `useRegistryProviders(t)`, then assert `plancheck.ExpectEmptyPlan()`
-   with `ProtoV6ProviderFactories()`. Resources also need an import test. CI checks both.
-4. Use client helpers that take a space ID (e.g. `projects.GetByID(client, spaceID, id)`), not
-   `client.<Service>.GetByID(id)`.
-5. Remove the type from `octopusdeploy/provider.go` and delete the SDK files.
-
 # Templates
 
 ## Datasource

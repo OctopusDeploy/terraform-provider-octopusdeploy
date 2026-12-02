@@ -150,6 +150,103 @@ func TestAccOctopusDeployMachinePolicyKubernetesAgentUpdateBehaviorBlock(t *test
 	})
 }
 
+func TestAccOctopusDeployMachinePolicyAllBlocks(t *testing.T) {
+	prefix := "octopusdeploy_machine_policy.migration"
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccMachinePolicyCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: machinePolicyMigrationConfig(space.ID, name),
+				Check: resource.ComposeTestCheckFunc(
+					testAccMachinePolicyExists(prefix),
+					resource.TestCheckResourceAttr(prefix, "connection_retry_count_limit", "3"),
+					resource.TestCheckTypeSetElemNestedAttrs(prefix, "machine_cleanup_policy.*", map[string]string{
+						"delete_machines_behavior":         "DeleteUnavailableMachines",
+						"delete_machines_elapsed_timespan": "7200000000000",
+					}),
+					resource.TestCheckTypeSetElemNestedAttrs(prefix, "machine_health_check_policy.*", map[string]string{
+						"health_check_interval":                     "21600000000000",
+						"health_check_type":                         "OnlyConnectivity",
+						"bash_health_check_policy.0.script_body":    "echo bash",
+						"powershell_health_check_policy.0.run_type": "Inline",
+					}),
+					resource.TestCheckTypeSetElemNestedAttrs(prefix, "machine_package_cache_retention_policy.*", map[string]string{
+						"strategy":                     "Quantities",
+						"quantity_of_packages_to_keep": "5",
+					}),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				// Leaving the blocks out keeps the policies in place, as the SDK's computed blocks did.
+				Config: providerSpaceConfig(space.ID) + fmt.Sprintf(`
+resource "octopusdeploy_username_password_account" "migration" {
+  space_id = "%[1]s"
+  name     = "%[2]s"
+  username = "migration"
+  password = "migration-password"
+}
+
+resource "octopusdeploy_machine_policy" "migration" {
+  space_id    = "%[1]s"
+  name        = "%[2]s"
+  description = "Machine policy migration test"
+}`, space.ID, name),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(prefix, "machine_update_policy.*", map[string]string{
+						"kubernetes_agent_update_behavior": "Block",
+					}),
+				),
+			},
+		},
+	})
+}
+
+func TestAccOctopusDeployMachinePolicyHealthCheckCron(t *testing.T) {
+	prefix := "octopusdeploy_machine_policy.cron"
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccMachinePolicyCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: providerSpaceConfig(space.ID) + fmt.Sprintf(`
+resource "octopusdeploy_machine_policy" "cron" {
+  space_id = "%s"
+  name     = "%s"
+
+  machine_health_check_policy {
+    health_check_cron = "0 0 0 1 Jan * 2099"
+
+    bash_health_check_policy {}
+    powershell_health_check_policy {}
+  }
+}`, space.ID, name),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckTypeSetElemNestedAttrs(prefix, "machine_health_check_policy.*", map[string]string{
+						"health_check_cron":                         "0 0 0 1 Jan * 2099",
+						"health_check_interval":                     "0",
+						"bash_health_check_policy.0.run_type":       "InheritFromDefault",
+						"powershell_health_check_policy.0.run_type": "InheritFromDefault",
+					}),
+				),
+			},
+		},
+	})
+}
+
 func testAccMachinePolicyBasic(localName, name, spaceID string) string {
 	return providerSpaceConfig(spaceID) + fmt.Sprintf(`resource "octopusdeploy_machine_policy" "%s" {
 		name     = "%s"

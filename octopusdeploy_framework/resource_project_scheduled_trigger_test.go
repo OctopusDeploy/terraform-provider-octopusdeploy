@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/triggers"
@@ -143,6 +144,114 @@ func TestAccOctopusDeployProjectScheduledTriggerOnceDailySchedule(t *testing.T) 
 			},
 		},
 	})
+}
+
+func TestAccOctopusDeployProjectScheduledTriggerContinuousDailySchedule(t *testing.T) {
+	space := NewTestSpace(t)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	dependencies := testAccProjectScheduledTriggerDependencies(space.ID, "lifecycle", name, "group", name, "project", name, name, "environment", name, name)
+	hourly := "octopusdeploy_project_scheduled_trigger.hourly"
+	everyMinute := "octopusdeploy_project_scheduled_trigger.every_minute"
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccProjectScheduledTriggerCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config:      dependencies + testAccProjectScheduledTriggerConflictingActions(space.ID, name),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`Invalid Attribute Combination`),
+			},
+			{
+				Config: dependencies + testAccProjectScheduledTriggerContinuousDailySchedule(space.ID, name),
+				Check: resource.ComposeTestCheckFunc(
+					testAccProjectScheduledTriggerExists(hourly),
+					resource.TestCheckResourceAttr(hourly, "continuous_daily_schedule.0.interval", "OnceHourly"),
+					resource.TestCheckResourceAttr(hourly, "continuous_daily_schedule.0.hour_interval", "3"),
+					resource.TestCheckResourceAttr(hourly, "continuous_daily_schedule.0.minute_interval", "0"),
+					resource.TestCheckResourceAttr(hourly, "continuous_daily_schedule.0.days_of_week.#", "2"),
+					testAccProjectScheduledTriggerExists(everyMinute),
+					resource.TestCheckResourceAttr(everyMinute, "continuous_daily_schedule.0.interval", "OnceEveryMinute"),
+					resource.TestCheckResourceAttr(everyMinute, "continuous_daily_schedule.0.hour_interval", "0"),
+					resource.TestCheckResourceAttr(everyMinute, "continuous_daily_schedule.0.minute_interval", "15"),
+				),
+			},
+			{
+				ResourceName:      hourly,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				ResourceName:      everyMinute,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+func testAccProjectScheduledTriggerContinuousDailySchedule(spaceID, name string) string {
+	return fmt.Sprintf(`
+	resource "octopusdeploy_project_scheduled_trigger" "hourly" {
+		name       = "%[1]s hourly"
+		space_id   = "%[2]s"
+		project_id = octopusdeploy_project.project.id
+
+		deploy_new_release_action {
+			destination_environment_id = octopusdeploy_environment.environment.id
+		}
+
+		continuous_daily_schedule {
+			interval      = "OnceHourly"
+			hour_interval = 3
+			run_after     = "2024-01-01T08:00:00"
+			run_until     = "2024-01-01T18:00:00"
+			days_of_week  = ["Monday", "Friday"]
+		}
+	}
+
+	resource "octopusdeploy_project_scheduled_trigger" "every_minute" {
+		name       = "%[1]s every minute"
+		space_id   = "%[2]s"
+		project_id = octopusdeploy_project.project.id
+
+		deploy_latest_release_action {
+			source_environment_id      = octopusdeploy_environment.environment.id
+			destination_environment_id = octopusdeploy_environment.environment.id
+			should_redeploy            = false
+		}
+
+		continuous_daily_schedule {
+			interval        = "OnceEveryMinute"
+			minute_interval = 15
+			run_after       = "2024-01-01T08:00:00"
+			run_until       = "2024-01-01T18:00:00"
+			days_of_week    = ["Tuesday"]
+		}
+	}`, name, spaceID)
+}
+
+func testAccProjectScheduledTriggerConflictingActions(spaceID, name string) string {
+	return fmt.Sprintf(`
+	resource "octopusdeploy_project_scheduled_trigger" "conflicting" {
+		name       = "%[1]s conflicting"
+		space_id   = "%[2]s"
+		project_id = octopusdeploy_project.project.id
+
+		deploy_new_release_action {
+			destination_environment_id = octopusdeploy_environment.environment.id
+		}
+
+		deploy_latest_release_action {
+			source_environment_id      = octopusdeploy_environment.environment.id
+			destination_environment_id = octopusdeploy_environment.environment.id
+		}
+
+		cron_expression_schedule {
+			cron_expression = "0 0 6 * * MON-FRI"
+		}
+	}`, name, spaceID)
 }
 
 func TestAccOctopusDeployProjectScheduledTriggerImport(t *testing.T) {

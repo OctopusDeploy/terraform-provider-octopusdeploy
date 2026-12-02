@@ -37,6 +37,21 @@ var testableSchemas = []EntitySchema{
 	TenantProjectVariableSchema{},
 	TenantSchema{},
 	TenantProjectsSchema{},
+	TokenAccountSchema{},
+	GcpAccountSchema{},
+	SSHKeyAccountSchema{},
+	AzureServicePrincipalAccountSchema{},
+	AzureOpenIDConnectAccountSchema{},
+	AwsOpenIDConnectAccountSchema{},
+	AccountsSchema{},
+	StaticWorkerPoolSchema{},
+	DynamicWorkerPoolSchema{},
+	WorkerPoolsSchema{},
+	UserRoleSchema{},
+	PollingSubscriptionIDSchema{},
+	TeamsSchema{},
+	ChannelsSchema{},
+	CertificatesSchema{},
 }
 
 func TestDatasourceSchemaDefinitionIsUsingCorrectTypes(t *testing.T) {

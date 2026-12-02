@@ -40,10 +40,13 @@ resource "octopusdeploy_user_role" "example" {
 - `description` (String) The description of this user role.
 - `granted_space_permissions` (Set of String)
 - `granted_system_permissions` (List of String)
-- `id` (String) The unique ID for this resource.
 - `space_permission_descriptions` (List of String)
 - `supported_restrictions` (List of String)
 - `system_permission_descriptions` (List of String)
+
+### Read-Only
+
+- `id` (String) The unique ID for this resource.
 
 ## Import
 

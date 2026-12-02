@@ -4,13 +4,8 @@ import (
 	"fmt"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 )
-
-type ProjectCreateTestOptions struct {
-	Lifecycle    *LifecycleTestOptions
-	ProjectGroup *ProjectGroupTestOptions
-}
 
 type ProjectTestOptions struct {
 	Lifecycle    *LifecycleTestOptions

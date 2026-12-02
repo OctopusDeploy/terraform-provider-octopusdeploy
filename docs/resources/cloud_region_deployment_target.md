@@ -33,7 +33,6 @@ resource "octopusdeploy_cloud_region_deployment_target" "example" {
 - `default_worker_pool_id` (String)
 - `endpoint` (Block List) (see [below for nested schema](#nestedblock--endpoint))
 - `health_status` (String) Represents the health status of this deployment target. Valid health statuses are `HasWarnings`, `Healthy`, `Unavailable`, `Unhealthy`, or `Unknown`.
-- `id` (String) The unique ID for this resource.
 - `is_disabled` (Boolean)
 - `machine_policy_id` (String)
 - `operating_system` (String)
@@ -51,6 +50,7 @@ resource "octopusdeploy_cloud_region_deployment_target" "example" {
 ### Read-Only
 
 - `has_latest_calamari` (Boolean)
+- `id` (String) The unique ID for this resource.
 - `is_in_process` (Boolean)
 
 <a id="nestedblock--endpoint"></a>
@@ -67,7 +67,7 @@ Optional:
 - `aad_user_credential_username` (String)
 - `account_id` (String)
 - `applications_directory` (String)
-- `authentication` (Block Set, Max: 1) (see [below for nested schema](#nestedblock--endpoint--authentication))
+- `authentication` (Block Set) (see [below for nested schema](#nestedblock--endpoint--authentication))
 - `certificate_signature_algorithm` (String)
 - `certificate_store_location` (String)
 - `certificate_store_name` (String)

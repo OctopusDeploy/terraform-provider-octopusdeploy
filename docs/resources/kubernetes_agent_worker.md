@@ -44,7 +44,6 @@ resource "octopusdeploy_kubernetes_agent_worker" "optionals" {
 ### Optional
 
 - `communication_mode` (String) The communication mode used by the Kubernetes agent to communicate with Octopus Server. Currently, the only supported value is 'Polling'.
-- `id` (String) The unique ID for this resource.
 - `is_disabled` (Boolean) Whether the Kubernetes agent is disabled. If the agent is disabled, it will not be included in any deployments.
 - `machine_policy_id` (String) Optional ID of the machine policy that the Kubernetes agent will use. If not provided the default machine policy will be used.
 - `space_id` (String) The space ID associated with this resource.
@@ -57,6 +56,7 @@ resource "octopusdeploy_kubernetes_agent_worker" "optionals" {
 - `agent_tentacle_version` (String) Current Tentacle version of the agent
 - `agent_upgrade_status` (String) Current upgrade availability status of the agent. One of 'NoUpgrades', 'UpgradeAvailable', 'UpgradeSuggested', 'UpgradeRequired'
 - `agent_version` (String) Current Helm chart version of the agent.
+- `id` (String) The unique ID for this resource.
 
 ## Import
 
