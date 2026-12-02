@@ -1,24 +1,12 @@
 package octopusdeploy_framework
 
 import (
-	"context"
-
 	"github.com/hashicorp/terraform-plugin-framework/attr"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // Helpers for the account resources migrated from the SDK. They map API values to state the way the SDK did, so
 // existing state upgrades without a diff.
-
-// privateStateGetter and privateStateSetter are used by sdk_zero_values.go.
-type privateStateGetter interface {
-	GetKey(ctx context.Context, key string) ([]byte, diag.Diagnostics)
-}
-
-type privateStateSetter interface {
-	SetKey(ctx context.Context, key string, value []byte) diag.Diagnostics
-}
 
 // flattenAccountOptionalString keeps an optional attribute without a default null when the API returns an empty value
 // and the current value is null.
