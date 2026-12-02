@@ -107,6 +107,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewMachineDataSource,
 		NewWorkerPoolsDataSource,
 		NewUserRolesDataSource,
+		NewTeamsDataSource,
 	}
 }
 
