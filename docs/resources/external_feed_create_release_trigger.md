@@ -45,7 +45,7 @@ resource "octopusdeploy_external_feed_create_release_trigger" "my_trigger" {
 
 ### Read-Only
 
-- `id` (String) The ID of this resource.
+- `id` (String) The unique ID for this resource.
 
 <a id="nestedblock--package"></a>
 ### Nested Schema for `package`

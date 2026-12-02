@@ -162,6 +162,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewBuiltInTriggerResource,
 		NewWebhookTriggerResource,
 		NewProjectDeploymentTargetTriggerResource,
+		NewExternalFeedCreateReleaseTriggerResource,
 		NewProcessResource,
 		NewProcessStepResource,
 		NewProcessStepsOrderResource,
