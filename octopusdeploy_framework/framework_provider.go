@@ -206,6 +206,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewOfflinePackageDropDeploymentTargetResource,
 		NewSSHConnectionDeploymentTargetResource,
 		NewStaticWorkerPoolResource,
+		NewDynamicWorkerPoolResource,
 	}
 }
 

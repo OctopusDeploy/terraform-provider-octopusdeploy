@@ -31,7 +31,6 @@ resource "octopusdeploy_dynamic_worker_pool" "example" {
 ### Optional
 
 - `description` (String) The description of this dynamic worker pool.
-- `id` (String) The unique ID for this resource.
 - `is_default` (Boolean)
 - `sort_order` (Number) The order number to sort a dynamic worker pool.
 - `space_id` (String) The space ID associated with this resource.
@@ -39,5 +38,6 @@ resource "octopusdeploy_dynamic_worker_pool" "example" {
 ### Read-Only
 
 - `can_add_workers` (Boolean)
+- `id` (String) The unique ID for this resource.
 
 
