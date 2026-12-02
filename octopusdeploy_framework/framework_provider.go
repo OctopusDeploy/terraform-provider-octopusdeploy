@@ -104,6 +104,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewOfflinePackageDropDeploymentTargetsDataSource,
 		NewSSHConnectionDeploymentTargetsDataSource,
 		NewDeploymentTargetsDataSource,
+		NewMachineDataSource,
 	}
 }
 
