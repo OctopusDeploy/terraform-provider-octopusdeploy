@@ -336,6 +336,113 @@ func TestAccOctopusDeployRunbookImport(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployRunbookEnvironmentsAndTenancy(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_runbook." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := func(runbookAttributes string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_environment" "one" {
+				name = "One"
+			}
+
+			resource "octopusdeploy_environment" "two" {
+				name = "Two"
+			}
+
+			resource "octopusdeploy_project" "project" {
+				name                              = "%s"
+				lifecycle_id                      = "%s"
+				project_group_id                  = "%s"
+				tenanted_deployment_participation = "TenantedOrUntenanted"
+			}
+
+			resource "octopusdeploy_runbook" "%s" {
+				project_id = octopusdeploy_project.project.id
+				name       = "%s"
+				%s
+			}`, name, space.LifecycleID, space.ProjectGroupID, localName, name, runbookAttributes)
+	}
+	checkOnServer := func(scope string, environmentCount int, forceDownload bool, mode string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			runbook, err := runbooks.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if runbook.EnvironmentScope != scope || len(runbook.Environments) != environmentCount ||
+				runbook.ForcePackageDownload != forceDownload || string(runbook.MultiTenancyMode) != mode {
+				return fmt.Errorf("runbook on the server has scope %q, %d environments, force download %v, mode %q",
+					runbook.EnvironmentScope, len(runbook.Environments), runbook.ForcePackageDownload, runbook.MultiTenancyMode)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccRunbookCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`
+				environment_scope      = "Specified"
+				environments           = [octopusdeploy_environment.one.id]
+				force_package_download = true
+				multi_tenancy_mode     = "TenantedOrUntenanted"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_scope", "Specified"),
+					resource.TestCheckResourceAttr(prefix, "environments.#", "1"),
+					resource.TestCheckResourceAttrPair(prefix, "environments.0", "octopusdeploy_environment.one", "id"),
+					resource.TestCheckResourceAttr(prefix, "force_package_download", "true"),
+					resource.TestCheckResourceAttr(prefix, "multi_tenancy_mode", "TenantedOrUntenanted"),
+					checkOnServer("Specified", 1, true, "TenantedOrUntenanted"),
+				),
+			},
+			{
+				Config: config(`
+				environment_scope      = "Specified"
+				environments           = [octopusdeploy_environment.one.id, octopusdeploy_environment.two.id]
+				force_package_download = false
+				multi_tenancy_mode     = "Tenanted"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environments.#", "2"),
+					resource.TestCheckResourceAttrPair(prefix, "environments.1", "octopusdeploy_environment.two", "id"),
+					resource.TestCheckResourceAttr(prefix, "force_package_download", "false"),
+					resource.TestCheckResourceAttr(prefix, "multi_tenancy_mode", "Tenanted"),
+					checkOnServer("Specified", 2, false, "Tenanted"),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: config(`
+				environment_scope = "FromProjectLifecycles"
+				environments      = []`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_scope", "FromProjectLifecycles"),
+					resource.TestCheckResourceAttr(prefix, "environments.#", "0"),
+					checkOnServer("FromProjectLifecycles", 0, false, "Tenanted"),
+				),
+			},
+			{
+				// The attributes are Optional+Computed, so removing them keeps the server values.
+				Config: config(""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_scope", "FromProjectLifecycles"),
+					resource.TestCheckResourceAttr(prefix, "force_package_download", "false"),
+					resource.TestCheckResourceAttr(prefix, "multi_tenancy_mode", "Tenanted"),
+					checkOnServer("FromProjectLifecycles", 0, false, "Tenanted"),
+				),
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployRunbookWithTags(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_runbook." + localName
