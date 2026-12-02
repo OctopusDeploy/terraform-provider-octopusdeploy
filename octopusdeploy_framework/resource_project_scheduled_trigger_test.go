@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/triggers"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 func TestAccOctopusDeployProjectScheduledTriggerBasic(t *testing.T) {
-	t.Skip("Skipping test due to SDK issue - flattenProjectScheduledTrigger includes 'id' which causes panic when set")
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_project_scheduled_trigger." + localName
@@ -57,7 +57,6 @@ func TestAccOctopusDeployProjectScheduledTriggerBasic(t *testing.T) {
 }
 
 func TestAccOctopusDeployProjectScheduledTriggerUpdate(t *testing.T) {
-	t.Skip("Skipping test due to SDK issue - flattenProjectScheduledTrigger includes 'id' which causes panic when set")
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_project_scheduled_trigger." + localName
@@ -107,7 +106,6 @@ func TestAccOctopusDeployProjectScheduledTriggerUpdate(t *testing.T) {
 }
 
 func TestAccOctopusDeployProjectScheduledTriggerOnceDailySchedule(t *testing.T) {
-	t.Skip("Skipping test due to SDK days_of_week type conversion issue")
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_project_scheduled_trigger." + localName
@@ -148,7 +146,6 @@ func TestAccOctopusDeployProjectScheduledTriggerOnceDailySchedule(t *testing.T) 
 }
 
 func TestAccOctopusDeployProjectScheduledTriggerImport(t *testing.T) {
-	t.Skip("Skipping test due to SDK issue - flattenProjectScheduledTrigger includes 'id' which causes panic when set")
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := "octopusdeploy_project_scheduled_trigger." + localName
@@ -287,8 +284,8 @@ func testAccProjectScheduledTriggerDependencies(spaceID, lifecycleLocalName, lif
 
 func testAccProjectScheduledTriggerExists(prefix string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
-		triggerID := s.RootModule().Resources[prefix].Primary.ID
-		if _, err := octoClient.ProjectTriggers.GetByID(triggerID); err != nil {
+		rs := s.RootModule().Resources[prefix]
+		if _, err := triggers.GetById(octoClient, rs.Primary.Attributes["space_id"], rs.Primary.ID); err != nil {
 			return err
 		}
 
@@ -302,7 +299,7 @@ func testAccProjectScheduledTriggerCheckDestroy(s *terraform.State) error {
 			continue
 		}
 
-		if trigger, err := octoClient.ProjectTriggers.GetByID(rs.Primary.ID); err == nil {
+		if trigger, err := triggers.GetById(octoClient, rs.Primary.Attributes["space_id"], rs.Primary.ID); err == nil && trigger != nil {
 			return fmt.Errorf("project scheduled trigger (%s) still exists", trigger.GetID())
 		}
 	}
