@@ -19,8 +19,9 @@ import (
 //
 // The resources below are still implemented with the SDK, so these tests read
 // the schemas through the exported SDK provider. The Framework kubernetes agent
-// worker keeps the URI casing in its own Read; see
-// TestKubernetesAgentWorkerKeepsUriCasing.
+// worker and polling tentacle target keep the URI casing themselves; see
+// TestKubernetesAgentWorkerKeepsUriCasing and
+// TestAccOctopusDeployPollingTentacleDeploymentTargetTentacleUrlCasing.
 
 func TestSdkPollingURIDiffSuppress(t *testing.T) {
 	attribute := sdkResourceAttribute(t, "octopusdeploy_kubernetes_agent_deployment_target", "uri")
@@ -53,7 +54,6 @@ func TestSdkPollingURIAttributesSuppressCasingOnResources(t *testing.T) {
 		attribute string
 	}{
 		{"octopusdeploy_kubernetes_agent_deployment_target", "uri"},
-		{"octopusdeploy_polling_tentacle_deployment_target", "tentacle_url"},
 	}
 
 	for _, testCase := range testCases {
@@ -75,7 +75,6 @@ func TestSdkPollingURIAttributesDoNotSuppressOnDataSources(t *testing.T) {
 		attribute  string
 	}{
 		{"octopusdeploy_kubernetes_agent_deployment_targets", "kubernetes_agent_deployment_targets", "uri"},
-		{"octopusdeploy_polling_tentacle_deployment_targets", "polling_tentacle_deployment_targets", "tentacle_url"},
 	}
 
 	for _, testCase := range testCases {
