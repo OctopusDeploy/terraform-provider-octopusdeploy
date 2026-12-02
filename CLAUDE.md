@@ -31,26 +31,20 @@ LICENSE=<base64-license> OCTOTESTIMAGEURL='docker.packages.octopushq.com/octopus
 
 ## Architecture
 
-This is a Terraform provider for Octopus Deploy that uses a **muxed provider architecture** combining:
-- **Terraform Plugin Framework** (`octopusdeploy_framework/`) - New resources go here
-- **Terraform Plugin SDK v2** (`octopusdeploy/`) - Legacy resources, no new additions allowed
-
-The `main.go` combines both providers using `tf6muxserver`, allowing gradual migration from SDK to Framework.
+This is a Terraform provider for Octopus Deploy built on the **Terraform Plugin Framework** (`octopusdeploy_framework/`).
+`main.go` serves it with `providerserver.Serve`.
 
 ### Key Directories
 
-- `octopusdeploy_framework/` - Framework-based resources and data sources (preferred for new code)
+- `octopusdeploy_framework/` - Resources and data sources
   - `schemas/` - Reusable schema definitions
   - `util/` - Helper utilities
-- `octopusdeploy/` - SDK-based resources (legacy, do not add new resources here)
 - `internal/` - Shared utilities (errors, test helpers, deprecation)
 - `docs/` - Auto-generated documentation (run `make docs`)
 - `examples/` - Terraform example configurations
 - `templates/` - Documentation templates for tfplugindocs
 
 ### Creating New Resources
-
-New resources MUST use Terraform Plugin Framework in `octopusdeploy_framework/`. A GitHub action blocks SDK additions.
 
 Resource pattern:
 1. Create resource file: `resource_<name>.go`
