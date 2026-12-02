@@ -30,7 +30,9 @@ jobs:
       # Pulling and starting Octopus takes a few minutes. Start it first so it overlaps with the setup steps below,
       # and share one server between all test packages instead of each package starting its own.
       - name: Start Octopus Server in the background
-        run: nohup docker compose -f scripts/testacc/docker-compose.yml up -d > "$RUNNER_TEMP/octopus-compose.log" 2>&1 &
+        run: |
+          export OCTOTESTMASTERKEY="$(openssl rand -base64 32)"
+          nohup docker compose -f scripts/testacc/docker-compose.yml up -d > "$RUNNER_TEMP/octopus-compose.log" 2>&1 &
         env:
           LICENSE: ${{ secrets.OCTOPUS_SERVER_BASE64_LICENSE }}
       - name: Install Terraform
@@ -97,8 +99,8 @@ jobs:
           EOT
       - name: Wait for Octopus Server
         run: |
-          if ! timeout 900 bash -c 'until curl -sf -o /dev/null http://localhost:18080/api/serverstatus/health; do sleep 5; done'; then
-            echo "::error::Octopus Server did not become healthy"
+          if ! scripts/testacc/wait-for-octopus.sh; then
+            echo "::error::Octopus Server did not start"
             cat "$RUNNER_TEMP/octopus-compose.log"
             docker compose -f scripts/testacc/docker-compose.yml logs --tail 200
             exit 1

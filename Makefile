@@ -74,10 +74,8 @@ testacc:
 
 .PHONY: testacc-up
 testacc-up:
-	OCTOTESTPORT=$(OCTOTESTPORT) $(TESTACC_COMPOSE) up -d
-	@echo "Waiting for Octopus on http://localhost:$(OCTOTESTPORT) (this can take several minutes the first time)..."
-	@until curl -sf -o /dev/null http://localhost:$(OCTOTESTPORT)/api/serverstatus/health; do sleep 5; done
-	@echo "Octopus is ready."
+	OCTOTESTPORT=$(OCTOTESTPORT) OCTOTESTMASTERKEY=$$(openssl rand -base64 32) $(TESTACC_COMPOSE) up -d
+	OCTOTESTPORT=$(OCTOTESTPORT) scripts/testacc/wait-for-octopus.sh
 
 .PHONY: testacc-down
 testacc-down:

@@ -1,15 +1,5 @@
-# A long-lived Octopus Server for running acceptance tests locally against TF_ACC_LOCAL.
-#
-# Starting Octopus takes several minutes (longer on arm64, where the amd64 image runs under emulation). Running tests
-# with -createSharedContainer=true pays that cost on every `go test`; this stack pays it once.
-#
-#   make testacc-up                     # start, and wait until Octopus is ready
-#   make testacc TESTS='^TestAccFoo$'   # run tests against it
-#   make testacc-down                   # stop and delete all data
-#
-# CI uses this file too (.github/workflows/integration-tests.yaml), which sets OCTOTESTVERSION. Keep the Octopus
-# environment in step with TestMain in octopusdeploy_framework/testing_container_test.go, which configures the
-# -createSharedContainer=true path.
+# Octopus Server for acceptance tests (TF_ACC_LOCAL), used by `make testacc-up` and CI.
+# Keep the environment in step with TestMain in octopusdeploy_framework/testing_container_test.go.
 
 name: terraform-provider-octopusdeploy-testacc
 
@@ -28,6 +18,10 @@ services:
   octopus:
     image: ${OCTOTESTIMAGEURL:-docker.packages.octopushq.com/octopusdeploy/octopusdeploy}:${OCTOTESTVERSION:-2026.4.12760}
     platform: linux/amd64
+    # Sets the server up in one process, about 3x faster than the default install.sh. It ignores
+    # DISABLE_RATE_LIMITING, so wait-for-octopus.sh disables rate limiting instead.
+    entrypoint: ["/Octopus/Octopus.Server", "container-bootstrap", "--instance", "OctopusServer"]
+    working_dir: /Octopus
     depends_on:
       mssql:
         condition: service_healthy
@@ -41,8 +35,9 @@ services:
       ADMIN_PASSWORD: "Password01!"
       OCTOPUS_SERVER_BASE64_LICENSE: "${LICENSE:?Set LICENSE to a base64 encoded Octopus license}"
       ENABLE_USAGE: "N"
-      DISABLE_DIND: "Y"
-      DISABLE_RATE_LIMITING: "Y"
+      # Both speed up first start. The key is generated per run by `make testacc-up` and CI.
+      MASTER_KEY: "${OCTOTESTMASTERKEY:-}"
+      DB_FASTINIT: "Y"
       OCTOPUS__FeatureToggles__DeploymentFreezeByTenantFeatureToggle: "true"
       OCTOPUS__FeatureToggles__ExternalOidcFeedsFeatureToggle: "true"
       OCTOPUS__FeatureToggles__OidcClaimConditionsFeatureToggle: "true"
