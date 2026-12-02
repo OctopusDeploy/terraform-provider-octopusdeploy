@@ -38,6 +38,7 @@ var testableSchemas = []EntitySchema{
 	TenantSchema{},
 	TenantProjectsSchema{},
 	TokenAccountSchema{},
+	GcpAccountSchema{},
 }
 
 func TestDatasourceSchemaDefinitionIsUsingCorrectTypes(t *testing.T) {

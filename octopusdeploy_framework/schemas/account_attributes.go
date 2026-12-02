@@ -20,6 +20,18 @@ func getAccountDescriptionResourceSchema(description string) schema.Attribute {
 	}
 }
 
+// getAccountImplicitIdResourceSchema keeps the description of the id attribute that the SDK added to resources whose
+// schema did not declare one.
+func getAccountImplicitIdResourceSchema() schema.Attribute {
+	return schema.StringAttribute{
+		Description: "The ID of this resource.",
+		Computed:    true,
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseStateForUnknown(),
+		},
+	}
+}
+
 // getAccountSpaceIdResourceSchema keeps the SDK behaviour: optional, computed, and changing it replaces the account.
 func getAccountSpaceIdResourceSchema() schema.Attribute {
 	return schema.StringAttribute{

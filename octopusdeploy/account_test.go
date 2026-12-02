@@ -32,3 +32,10 @@ func testAccountCheckDestroy(s *terraform.State) error {
 
 	return nil
 }
+
+func testGcpAccount(localName string, name string, jsonKey string) string {
+	return fmt.Sprintf(`resource "octopusdeploy_gcp_account" "%s" {
+		json_key = "%s"
+		name = "%s"
+	}`, localName, jsonKey, name)
+}
