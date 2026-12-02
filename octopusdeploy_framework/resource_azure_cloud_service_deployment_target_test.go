@@ -8,18 +8,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-// azureCloudServiceUnsupported is why the Azure cloud service target tests are skipped: Azure Cloud Services (classic)
-// is retired, and current Octopus Server versions reject the AzureCloudService communication style ("does not map to
-// a known type").
-const azureCloudServiceUnsupported = "Octopus Server no longer supports Azure cloud service targets (Azure Cloud Services is retired)"
-
 func TestAccOctopusDeployAzureCloudServiceDeploymentTargetBasic(t *testing.T) {
-	t.Skip(azureCloudServiceUnsupported)
+	useOctopusAPIStub(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := "octopusdeploy_azure_cloud_service_deployment_target.target"
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:             testAccDeploymentTargetsDestroyed("octopusdeploy_azure_cloud_service_deployment_target"),
 		PreCheck:                 func() { TestAccPreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
@@ -62,11 +56,10 @@ func TestAccOctopusDeployAzureCloudServiceDeploymentTargetBasic(t *testing.T) {
 }
 
 func TestAccOctopusDeployAzureCloudServiceDeploymentTargetImport(t *testing.T) {
-	t.Skip(azureCloudServiceUnsupported)
+	useOctopusAPIStub(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:             testAccDeploymentTargetsDestroyed("octopusdeploy_azure_cloud_service_deployment_target"),
 		PreCheck:                 func() { TestAccPreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{

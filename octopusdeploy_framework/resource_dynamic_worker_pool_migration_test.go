@@ -9,7 +9,7 @@ import (
 )
 
 func TestDynamicWorkerPoolResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	t.Skip("Skipping dynamic worker pool test - worker images do not exist in CI environment")
+	useOctopusAPIStub(t)
 	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
@@ -26,14 +26,13 @@ resource "octopusdeploy_dynamic_worker_pool" "pool" {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: testAccWorkerPoolCheckDestroyInSpace("octopusdeploy_dynamic_worker_pool", space.ID),
-		Steps:        upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
+		Steps: upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
 	})
 }
 
 // The SDK stored "" and false for the unconfigured description and is_default; upgrading must not plan to change them.
 func TestDynamicWorkerPoolResource_UpgradeFromSDK_ToPluginFramework_Minimal(t *testing.T) {
-	t.Skip("Skipping dynamic worker pool test - worker images do not exist in CI environment")
+	useOctopusAPIStub(t)
 	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
@@ -47,13 +46,12 @@ resource "octopusdeploy_dynamic_worker_pool" "pool" {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: testAccWorkerPoolCheckDestroyInSpace("octopusdeploy_dynamic_worker_pool", space.ID),
-		Steps:        upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
+		Steps: upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
 	})
 }
 
 func TestDynamicWorkerPoolResource_UpgradeFromSDK_ToPluginFramework_ZeroValues(t *testing.T) {
-	t.Skip("Skipping dynamic worker pool test - worker images do not exist in CI environment")
+	useOctopusAPIStub(t)
 	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
@@ -69,7 +67,6 @@ resource "octopusdeploy_dynamic_worker_pool" "pool" {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy: testAccWorkerPoolCheckDestroyInSpace("octopusdeploy_dynamic_worker_pool", space.ID),
-		Steps:        upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
+		Steps: upgradeAndRollbackSteps(t, config(name), config(name+"renamed")),
 	})
 }

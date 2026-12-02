@@ -24,7 +24,7 @@ const azureCloudServiceTargetMigrationRequiredAttributes = `
 `
 
 func testAzureCloudServiceDeploymentTargetMigration(t *testing.T, attributes string) {
-	t.Skip(azureCloudServiceUnsupported)
+	useOctopusAPIStub(t)
 	testDeploymentTargetMigration(t, "octopusdeploy_azure_cloud_service_deployment_target", azureCloudServiceTargetMigrationDependencies, azureCloudServiceTargetMigrationRequiredAttributes+attributes)
 }
 
