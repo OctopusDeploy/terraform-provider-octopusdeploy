@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -18,11 +19,19 @@ import (
 // Attributes shared by the account resources that were migrated from the SDK. Descriptions, flags and validation
 // match the SDK schema helpers they replace, so the schema and docs do not change for customers.
 
-func getAccountDescriptionResourceSchema(description string) schema.Attribute {
+// getAccountOptionalStringResourceSchema stores "" when unset, as the SDK did.
+func getAccountOptionalStringResourceSchema(description string, validators ...validator.String) schema.Attribute {
 	return schema.StringAttribute{
 		Description: description,
 		Optional:    true,
+		Computed:    true,
+		Default:     stringdefault.StaticString(""),
+		Validators:  validators,
 	}
+}
+
+func getAccountDescriptionResourceSchema(description string) schema.Attribute {
+	return getAccountOptionalStringResourceSchema(description)
 }
 
 // getAccountImplicitIdResourceSchema keeps the description of the id attribute that the SDK added to resources whose
@@ -134,19 +143,11 @@ func getAccountTenantIdResourceSchema() schema.Attribute {
 }
 
 func getAccountAuthenticationEndpointResourceSchema() schema.Attribute {
-	return schema.StringAttribute{
-		Description: "The authentication endpoint URI for this resource.",
-		Optional:    true,
-		Validators:  []validator.String{httpsURLValidator{}},
-	}
+	return getAccountOptionalStringResourceSchema("The authentication endpoint URI for this resource.", httpsURLValidator{})
 }
 
 func getAccountResourceManagerEndpointResourceSchema() schema.Attribute {
-	return schema.StringAttribute{
-		Description: "The resource manager endpoint URI for this resource.",
-		Optional:    true,
-		Validators:  []validator.String{httpsURLValidator{}},
-	}
+	return getAccountOptionalStringResourceSchema("The resource manager endpoint URI for this resource.", httpsURLValidator{})
 }
 
 const (

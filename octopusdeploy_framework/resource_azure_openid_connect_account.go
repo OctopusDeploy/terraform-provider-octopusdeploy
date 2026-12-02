@@ -59,7 +59,6 @@ func (r *azureOpenIDConnectAccountResource) Create(ctx context.Context, req reso
 
 	state := flattenAppliedAzureOpenIDConnectAccount(createdAccount.(*accounts.AzureOIDCAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureOpenIDConnectAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -77,21 +76,8 @@ func (r *azureOpenIDConnectAccountResource) Read(ctx context.Context, req resour
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.AccountTestSubjectKeys = nullIfEmptyList(state.AccountTestSubjectKeys)
-		state.Audience = nullIfEmptyString(state.Audience)
-		state.AuthenticationEndpoint = nullIfEmptyString(state.AuthenticationEndpoint)
-		state.Description = nullIfEmptyString(state.Description)
-		state.ExecutionSubjectKeys = nullIfEmptyList(state.ExecutionSubjectKeys)
-		state.HealthSubjectKeys = nullIfEmptyList(state.HealthSubjectKeys)
-		state.ResourceManagerEndpoint = nullIfEmptyString(state.ResourceManagerEndpoint)
-	}
-
 	newState := flattenAzureOpenIDConnectAccount(account.(*accounts.AzureOIDCAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureOpenIDConnectAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -117,7 +103,6 @@ func (r *azureOpenIDConnectAccountResource) Update(ctx context.Context, req reso
 
 	state := flattenAppliedAzureOpenIDConnectAccount(updatedAccount.(*accounts.AzureOIDCAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureOpenIDConnectAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -171,14 +156,14 @@ func flattenAzureOpenIDConnectAccount(account *accounts.AzureOIDCAccount, model 
 	model.AccountTestSubjectKeys = flattenAccountStringList(account.AccountTestSubjectKeys, model.AccountTestSubjectKeys)
 	model.ApplicationID = types.StringValue(account.ApplicationID.String())
 	model.Audience = flattenAccountOptionalString(account.Audience, model.Audience)
-	model.AuthenticationEndpoint = flattenAccountOptionalString(account.AuthenticationEndpoint, model.AuthenticationEndpoint)
+	model.AuthenticationEndpoint = types.StringValue(account.AuthenticationEndpoint)
 	model.AzureEnvironment = flattenAccountAzureEnvironment(account.AzureEnvironment, model.AzureEnvironment)
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.ExecutionSubjectKeys = flattenAccountStringList(account.DeploymentSubjectKeys, model.ExecutionSubjectKeys)
 	model.HealthSubjectKeys = flattenAccountStringList(account.HealthCheckSubjectKeys, model.HealthSubjectKeys)
 	model.Name = types.StringValue(account.GetName())
-	model.ResourceManagerEndpoint = flattenAccountOptionalString(account.ResourceManagerEndpoint, model.ResourceManagerEndpoint)
+	model.ResourceManagerEndpoint = types.StringValue(account.ResourceManagerEndpoint)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
 	model.SubscriptionID = types.StringValue(account.SubscriptionID.String())
 	model.TenantedDeploymentParticipation = types.StringValue(string(account.GetTenantedDeploymentMode()))
@@ -190,12 +175,12 @@ func flattenAzureOpenIDConnectAccount(account *accounts.AzureOIDCAccount, model 
 }
 
 // flattenAppliedAzureOpenIDConnectAccount maps the account after a create or update. The server fills in a default
-// audience when none is sent; an unset audience stays null here so the apply does not fail with an inconsistent
+// audience when none or "" is sent; the planned audience is kept here so the apply does not fail with an inconsistent
 // result. A later refresh reports the server's audience, as the SDK did.
 func flattenAppliedAzureOpenIDConnectAccount(account *accounts.AzureOIDCAccount, plan schemas.AzureOpenIDConnectAccountResourceModel) schemas.AzureOpenIDConnectAccountResourceModel {
 	state := flattenAzureOpenIDConnectAccount(account, plan)
-	if plan.Audience.IsNull() {
-		state.Audience = types.StringNull()
+	if plan.Audience.IsNull() || plan.Audience.ValueString() == "" {
+		state.Audience = plan.Audience
 	}
 
 	return state

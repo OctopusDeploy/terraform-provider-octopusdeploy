@@ -61,7 +61,6 @@ func (r *azureServicePrincipalAccountResource) Create(ctx context.Context, req r
 
 	state := flattenAzureServicePrincipalAccount(createdAccount.(*accounts.AzureServicePrincipalAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureServicePrincipalAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -79,17 +78,8 @@ func (r *azureServicePrincipalAccountResource) Read(ctx context.Context, req res
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.AuthenticationEndpoint = nullIfEmptyString(state.AuthenticationEndpoint)
-		state.Description = nullIfEmptyString(state.Description)
-		state.ResourceManagerEndpoint = nullIfEmptyString(state.ResourceManagerEndpoint)
-	}
-
 	newState := flattenAzureServicePrincipalAccount(account.(*accounts.AzureServicePrincipalAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureServicePrincipalAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -115,7 +105,6 @@ func (r *azureServicePrincipalAccountResource) Update(ctx context.Context, req r
 
 	state := flattenAzureServicePrincipalAccount(updatedAccount.(*accounts.AzureServicePrincipalAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *azureServicePrincipalAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -184,12 +173,12 @@ func expandAzureServicePrincipalAccount(model schemas.AzureServicePrincipalAccou
 func flattenAzureServicePrincipalAccount(account *accounts.AzureServicePrincipalAccount, model schemas.AzureServicePrincipalAccountResourceModel) schemas.AzureServicePrincipalAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
 	model.ApplicationID = types.StringValue(account.ApplicationID.String())
-	model.AuthenticationEndpoint = flattenAccountOptionalString(account.AuthenticationEndpoint, model.AuthenticationEndpoint)
+	model.AuthenticationEndpoint = types.StringValue(account.AuthenticationEndpoint)
 	model.AzureEnvironment = flattenAccountAzureEnvironment(account.AzureEnvironment, model.AzureEnvironment)
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.Name = types.StringValue(account.GetName())
-	model.ResourceManagerEndpoint = flattenAccountOptionalString(account.ResourceManagerEndpoint, model.ResourceManagerEndpoint)
+	model.ResourceManagerEndpoint = types.StringValue(account.ResourceManagerEndpoint)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
 	model.SubscriptionID = types.StringValue(account.SubscriptionID.String())
 	model.TenantedDeploymentParticipation = types.StringValue(string(account.GetTenantedDeploymentMode()))

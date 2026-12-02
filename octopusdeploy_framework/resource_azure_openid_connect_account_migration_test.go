@@ -6,18 +6,18 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
-	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 // Release 1.22.1 never sent azure_environment or audience to the API, so azure_environment is left out and audience
-// is the server's default; anything else gives that release a diff on every plan.
+// is the server's default in every test; anything else gives that release a diff on every plan.
 func TestAzureOpenIDConnectAccountResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := accountMigrationScopeConfig(space.ID, name) + fmt.Sprintf(`
+	prefix := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	applicationID, tenantID, subscriptionID := uuid.New(), uuid.New(), uuid.New()
+	testAccountMigration(t, "octopusdeploy_azure_openid_connect", func(name string) string {
+		return accountMigrationScopeConfig(space.ID, prefix) + fmt.Sprintf(`
 resource "octopusdeploy_azure_openid_connect" "account" {
   name                              = "%s"
   description                       = "Azure OpenID Connect account migration test"
@@ -35,60 +35,48 @@ resource "octopusdeploy_azure_openid_connect" "account" {
   tenanted_deployment_participation = "TenantedOrUntenanted"
   tenants                           = [octopusdeploy_tenant.tenant.id]
   tenant_tags                       = ["${octopusdeploy_tag_set.tag_set.name}/${octopusdeploy_tag.tag.name}"]
-}`, name, space.ID, uuid.New(), uuid.New(), uuid.New())
-
-	resource.Test(t, resource.TestCase{
-		CheckDestroy: testAccountsDestroyed("octopusdeploy_azure_openid_connect"),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
-					},
-				},
-			},
-		},
+}`, name, space.ID, applicationID, tenantID, subscriptionID)
 	})
 }
 
-// audience is set to the server's default: the server returns it when none is sent, so leaving it out gives a diff
-// on every plan.
 func TestAzureOpenIDConnectAccountResource_UpgradeFromSDK_ToPluginFramework_Minimal(t *testing.T) {
 	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := providerSpaceConfig(space.ID) + fmt.Sprintf(`
+	applicationID, tenantID, subscriptionID := uuid.New(), uuid.New(), uuid.New()
+	testAccountMigration(t, "octopusdeploy_azure_openid_connect", func(name string) string {
+		return providerSpaceConfig(space.ID) + fmt.Sprintf(`
 resource "octopusdeploy_azure_openid_connect" "account" {
   name            = "%s"
   application_id  = "%s"
   tenant_id       = "%s"
   subscription_id = "%s"
   audience        = "api://AzureADTokenExchange"
-}`, name, uuid.New(), uuid.New(), uuid.New())
+}`, name, applicationID, tenantID, subscriptionID)
+	})
+}
 
-	resource.Test(t, resource.TestCase{
-		CheckDestroy: testAccountsDestroyed("octopusdeploy_azure_openid_connect"),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
-					},
-				},
-			},
-		},
+// The endpoints cannot be set to "": both versions require an https URL.
+func TestAzureOpenIDConnectAccountResource_UpgradeFromSDK_ToPluginFramework_ZeroValues(t *testing.T) {
+	useRegistryProviders(t)
+
+	space := NewTestSpace(t)
+	applicationID, tenantID, subscriptionID := uuid.New(), uuid.New(), uuid.New()
+	testAccountMigration(t, "octopusdeploy_azure_openid_connect", func(name string) string {
+		return providerSpaceConfig(space.ID) + fmt.Sprintf(`
+resource "octopusdeploy_azure_openid_connect" "account" {
+  name                      = "%s"
+  application_id            = "%s"
+  tenant_id                 = "%s"
+  subscription_id           = "%s"
+  audience                  = "api://AzureADTokenExchange"
+  description               = ""
+  execution_subject_keys    = []
+  health_subject_keys       = []
+  account_test_subject_keys = []
+  environments              = []
+  tenants                   = []
+  tenant_tags               = []
+}`, name, applicationID, tenantID, subscriptionID)
 	})
 }

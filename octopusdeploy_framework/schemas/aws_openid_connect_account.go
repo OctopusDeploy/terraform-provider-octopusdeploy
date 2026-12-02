@@ -55,10 +55,7 @@ func (a AwsOpenIDConnectAccountSchema) GetResourceSchema() resourceSchema.Schema
 					stringvalidator.LengthBetween(1, 200),
 				},
 			},
-			"region": resourceSchema.StringAttribute{
-				Description: "The AWS region for this account.",
-				Optional:    true,
-			},
+			"region": getAccountOptionalStringResourceSchema("The AWS region for this account."),
 			"role_arn": resourceSchema.StringAttribute{
 				Description: "The Amazon Resource Name (ARN) of the role that the caller is assuming.",
 				Required:    true,

@@ -59,7 +59,6 @@ func (r *tokenAccountResource) Create(ctx context.Context, req resource.CreateRe
 
 	state := flattenTokenAccount(createdAccount.(*accounts.TokenAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *tokenAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -77,15 +76,8 @@ func (r *tokenAccountResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.Description = nullIfEmptyString(state.Description)
-	}
-
 	newState := flattenTokenAccount(account.(*accounts.TokenAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *tokenAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -111,7 +103,6 @@ func (r *tokenAccountResource) Update(ctx context.Context, req resource.UpdateRe
 
 	state := flattenTokenAccount(updatedAccount.(*accounts.TokenAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *tokenAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -151,7 +142,7 @@ func expandTokenAccount(model schemas.TokenAccountResourceModel) (*accounts.Toke
 // model's value.
 func flattenTokenAccount(account *accounts.TokenAccount, model schemas.TokenAccountResourceModel) schemas.TokenAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.Name = types.StringValue(account.GetName())
 	model.SpaceID = types.StringValue(account.GetSpaceID())

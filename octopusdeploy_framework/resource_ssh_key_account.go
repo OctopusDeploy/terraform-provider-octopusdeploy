@@ -59,7 +59,6 @@ func (r *sshKeyAccountResource) Create(ctx context.Context, req resource.CreateR
 
 	state := flattenSSHKeyAccount(createdAccount.(*accounts.SSHKeyAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *sshKeyAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -77,16 +76,8 @@ func (r *sshKeyAccountResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.Description = nullIfEmptyString(state.Description)
-		state.PrivateKeyPassphrase = nullIfEmptyString(state.PrivateKeyPassphrase)
-	}
-
 	newState := flattenSSHKeyAccount(account.(*accounts.SSHKeyAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *sshKeyAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -112,7 +103,6 @@ func (r *sshKeyAccountResource) Update(ctx context.Context, req resource.UpdateR
 
 	state := flattenSSHKeyAccount(updatedAccount.(*accounts.SSHKeyAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *sshKeyAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -155,7 +145,7 @@ func expandSSHKeyAccount(model schemas.SSHKeyAccountResourceModel) (*accounts.SS
 // so they keep the model's values.
 func flattenSSHKeyAccount(account *accounts.SSHKeyAccount, model schemas.SSHKeyAccountResourceModel) schemas.SSHKeyAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.Name = types.StringValue(account.GetName())
 	model.SpaceID = types.StringValue(account.GetSpaceID())

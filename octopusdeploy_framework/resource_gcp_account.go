@@ -59,7 +59,6 @@ func (r *gcpAccountResource) Create(ctx context.Context, req resource.CreateRequ
 
 	state := flattenGcpAccount(createdAccount.(*accounts.GoogleCloudPlatformAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *gcpAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -77,15 +76,8 @@ func (r *gcpAccountResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.Description = nullIfEmptyString(state.Description)
-	}
-
 	newState := flattenGcpAccount(account.(*accounts.GoogleCloudPlatformAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *gcpAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -111,7 +103,6 @@ func (r *gcpAccountResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	state := flattenGcpAccount(updatedAccount.(*accounts.GoogleCloudPlatformAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *gcpAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -151,7 +142,7 @@ func expandGcpAccount(model schemas.GcpAccountResourceModel) (*accounts.GoogleCl
 // model's value.
 func flattenGcpAccount(account *accounts.GoogleCloudPlatformAccount, model schemas.GcpAccountResourceModel) schemas.GcpAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.Name = types.StringValue(account.GetName())
 	model.SpaceID = types.StringValue(account.GetSpaceID())

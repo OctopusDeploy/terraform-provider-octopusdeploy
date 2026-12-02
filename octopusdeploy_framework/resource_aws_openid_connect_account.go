@@ -60,7 +60,6 @@ func (r *awsOpenIDConnectAccountResource) Create(ctx context.Context, req resour
 
 	state := flattenAwsOpenIDConnectAccount(createdAccount.(*accounts.AwsOIDCAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *awsOpenIDConnectAccountResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -78,20 +77,8 @@ func (r *awsOpenIDConnectAccountResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	writtenBySDK, diags := accountStateWrittenBySDK(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if writtenBySDK {
-		state.AccountTestSubjectKeys = nullIfEmptyList(state.AccountTestSubjectKeys)
-		state.CustomClaims = nullIfEmptyMap(state.CustomClaims)
-		state.Description = nullIfEmptyString(state.Description)
-		state.ExecutionSubjectKeys = nullIfEmptyList(state.ExecutionSubjectKeys)
-		state.HealthSubjectKeys = nullIfEmptyList(state.HealthSubjectKeys)
-		state.Region = nullIfEmptyString(state.Region)
-	}
-
 	newState := flattenAwsOpenIDConnectAccount(account.(*accounts.AwsOIDCAccount), state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *awsOpenIDConnectAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -117,7 +104,6 @@ func (r *awsOpenIDConnectAccountResource) Update(ctx context.Context, req resour
 
 	state := flattenAwsOpenIDConnectAccount(updatedAccount.(*accounts.AwsOIDCAccount), plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markAccountStateWrittenByFramework(ctx, resp.Private)...)
 }
 
 func (r *awsOpenIDConnectAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -170,12 +156,12 @@ func flattenAwsOpenIDConnectAccount(account *accounts.AwsOIDCAccount, model sche
 	model.ID = types.StringValue(account.GetID())
 	model.AccountTestSubjectKeys = flattenAccountStringList(account.AccountTestSubjectKeys, model.AccountTestSubjectKeys)
 	model.CustomClaims = flattenAccountStringMap(account.CustomClaims, model.CustomClaims)
-	model.Description = flattenAccountOptionalString(account.GetDescription(), model.Description)
+	model.Description = types.StringValue(account.GetDescription())
 	model.Environments = flattenAccountStringList(account.GetEnvironmentIDs(), model.Environments)
 	model.ExecutionSubjectKeys = flattenAccountStringList(account.DeploymentSubjectKeys, model.ExecutionSubjectKeys)
 	model.HealthSubjectKeys = flattenAccountStringList(account.HealthCheckSubjectKeys, model.HealthSubjectKeys)
 	model.Name = types.StringValue(account.GetName())
-	model.Region = flattenAccountOptionalString(account.Region, model.Region)
+	model.Region = types.StringValue(account.Region)
 	model.RoleArn = types.StringValue(account.RoleArn)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
 	model.TenantedDeploymentParticipation = types.StringValue(string(account.GetTenantedDeploymentMode()))
