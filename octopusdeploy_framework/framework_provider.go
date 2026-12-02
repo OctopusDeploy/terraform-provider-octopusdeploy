@@ -113,6 +113,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewAzureContainerRegistryFeedResource,
 		NewAmazonWebServicesAccountResource,
 		NewAzureSubscriptionAccountResource,
+		NewTokenAccountResource,
 		NewLifecycleResource,
 		NewEnvironmentResource,
 		NewParentEnvironmentResource,
