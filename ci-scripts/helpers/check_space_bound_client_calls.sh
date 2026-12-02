@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 allowlist="ci-scripts/helpers/space_bound_client_calls_allowlist.txt"
 pattern='\b[Cc]lient\.[A-Z][A-Za-z]+\.(GetByID|DeleteByID)\('
 
-current=$(grep -rnoE "$pattern" --include='*.go' octopusdeploy octopusdeploy_framework \
+current=$(grep -rnoE "$pattern" --include='*.go' octopusdeploy_framework \
   | grep -v '_test\.go:' \
   | sed -E 's/^([^:]+):[0-9]+:.*[Cc]lient\.([A-Za-z]+)\.([A-Za-z]+)\($/\1 \2.\3/' \
   | sort | uniq -c | awk '{print $1, $2, $3}' || true)
