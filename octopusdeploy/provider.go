@@ -10,11 +10,9 @@ import (
 func Provider() *schema.Provider {
 	return &schema.Provider{
 		DataSourcesMap: map[string]*schema.Resource{
-			"octopusdeploy_kubernetes_agent_deployment_targets":   dataSourceKubernetesAgentDeploymentTargets(),
 			"octopusdeploy_kubernetes_cluster_deployment_targets": dataSourceKubernetesClusterDeploymentTargets(),
 		},
 		ResourcesMap: map[string]*schema.Resource{
-			"octopusdeploy_kubernetes_agent_deployment_target":   resourceKubernetesAgentDeploymentTarget(),
 			"octopusdeploy_kubernetes_cluster_deployment_target": resourceKubernetesClusterDeploymentTarget(),
 		},
 		Schema: map[string]*schema.Schema{
