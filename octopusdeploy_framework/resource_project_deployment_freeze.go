@@ -18,9 +18,29 @@ import (
 const projectDeploymentFreezeResourceName = "project_deployment_freeze"
 
 type projectDeploymentFreezeModel struct {
-	OwnerID        types.String `tfsdk:"owner_id"`
-	EnvironmentIDs types.List   `tfsdk:"environment_ids"`
-	deploymentFreezeModel
+	OwnerID           types.String                   `tfsdk:"owner_id"`
+	EnvironmentIDs    types.List                     `tfsdk:"environment_ids"`
+	Name              types.String                   `tfsdk:"name"`
+	Start             timetypes.RFC3339              `tfsdk:"start"`
+	End               timetypes.RFC3339              `tfsdk:"end"`
+	RecurringSchedule *projectRecurringScheduleModel `tfsdk:"recurring_schedule"`
+	schemas.ResourceModel
+}
+
+// projectRecurringScheduleModel is recurringScheduleModel plus the UTC offset, which only the project deployment
+// freeze schema has.
+type projectRecurringScheduleModel struct {
+	Type                types.String      `tfsdk:"type"`
+	Unit                types.Int64       `tfsdk:"unit"`
+	UtcOffsetInMinutes  types.Int64       `tfsdk:"utc_offset_in_minutes"`
+	EndType             types.String      `tfsdk:"end_type"`
+	EndOnDate           timetypes.RFC3339 `tfsdk:"end_on_date"`
+	EndAfterOccurrences types.Int64       `tfsdk:"end_after_occurrences"`
+	MonthlyScheduleType types.String      `tfsdk:"monthly_schedule_type"`
+	DateOfMonth         types.String      `tfsdk:"date_of_month"`
+	DayNumberOfMonth    types.String      `tfsdk:"day_number_of_month"`
+	DaysOfWeek          types.List        `tfsdk:"days_of_week"`
+	DayOfWeek           types.String      `tfsdk:"day_of_week"`
 }
 
 type projectDeploymentFreezeResource struct {
@@ -274,7 +294,7 @@ func mapFromProjectDeploymentFreezeToState(ctx context.Context, state *projectDe
 			daysOfWeek = types.ListNull(types.StringType)
 		}
 
-		state.RecurringSchedule = &recurringScheduleModel{
+		state.RecurringSchedule = &projectRecurringScheduleModel{
 			Type:                types.StringValue(string(deploymentFreeze.RecurringSchedule.Type)),
 			Unit:                types.Int64Value(int64(deploymentFreeze.RecurringSchedule.Unit)),
 			UtcOffsetInMinutes:  types.Int64Value(int64(deploymentFreeze.RecurringSchedule.UserUtcOffsetInMinutes)),

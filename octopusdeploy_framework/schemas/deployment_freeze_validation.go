@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 type daysOfWeekValidator struct{}
@@ -95,33 +93,26 @@ func (v recurringScheduleValidator) ValidateObject(ctx context.Context, req vali
 		return
 	}
 
-	var schedule struct {
-		Type                types.String      `tfsdk:"type"`
-		Unit                types.Int64       `tfsdk:"unit"`
-		UtcOffsetInMinutes  types.Int64       `tfsdk:"utc_offset_in_minutes"`
-		EndType             types.String      `tfsdk:"end_type"`
-		EndOnDate           timetypes.RFC3339 `tfsdk:"end_on_date"`
-		EndAfterOccurrences types.Int64       `tfsdk:"end_after_occurrences"`
-		MonthlyScheduleType types.String      `tfsdk:"monthly_schedule_type"`
-		DateOfMonth         types.String      `tfsdk:"date_of_month"`
-		DayNumberOfMonth    types.String      `tfsdk:"day_number_of_month"`
-		DaysOfWeek          types.List        `tfsdk:"days_of_week"`
-		DayOfWeek           types.String      `tfsdk:"day_of_week"`
+	// Read only the attributes checked here: the deployment freeze and project deployment freeze schedules have
+	// different attributes.
+	attributes := req.ConfigValue.Attributes()
+	isNull := func(name string) bool {
+		value, ok := attributes[name]
+		return !ok || value.IsNull()
+	}
+	stringValue := func(name string) string {
+		value, _ := attributes[name].(types.String)
+		return value.ValueString()
 	}
 
-	resp.Diagnostics.Append(req.ConfigValue.As(ctx, &schedule, basetypes.ObjectAsOptions{})...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	scheduleType := schedule.Type.ValueString()
+	scheduleType := stringValue("type")
 
 	switch scheduleType {
 	case "Daily":
 		// Daily only requires type and unit which are already marked as required
 
 	case "Weekly":
-		if schedule.DaysOfWeek.IsNull() {
+		if isNull("days_of_week") {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("days_of_week"),
 				"Missing Required Field",
@@ -130,7 +121,7 @@ func (v recurringScheduleValidator) ValidateObject(ctx context.Context, req vali
 		}
 
 	case "Monthly":
-		if schedule.MonthlyScheduleType.IsNull() {
+		if isNull("monthly_schedule_type") {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("monthly_schedule_type"),
 				"Missing Required Field",
@@ -139,10 +130,10 @@ func (v recurringScheduleValidator) ValidateObject(ctx context.Context, req vali
 			return
 		}
 
-		monthlyType := schedule.MonthlyScheduleType.ValueString()
+		monthlyType := stringValue("monthly_schedule_type")
 		switch monthlyType {
 		case "DateOfMonth":
-			if schedule.DateOfMonth.IsNull() {
+			if isNull("date_of_month") {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("date_of_month"),
 					"Missing Required Field",
@@ -151,14 +142,14 @@ func (v recurringScheduleValidator) ValidateObject(ctx context.Context, req vali
 			}
 
 		case "DayOfMonth":
-			if schedule.DayNumberOfMonth.IsNull() {
+			if isNull("day_number_of_month") {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("day_number_of_month"),
 					"Missing Required Field",
 					"day_number_of_month must be set when monthly_schedule_type is DayOfMonth",
 				)
 			} else {
-				dayNum := schedule.DayNumberOfMonth.ValueString()
+				dayNum := stringValue("day_number_of_month")
 				validDayNums := map[string]bool{
 					"1": true,
 					"2": true,
@@ -174,7 +165,7 @@ func (v recurringScheduleValidator) ValidateObject(ctx context.Context, req vali
 					)
 				}
 			}
-			if schedule.DayOfWeek.IsNull() {
+			if isNull("day_of_week") {
 				resp.Diagnostics.AddAttributeError(
 					path.Root("day_of_week"),
 					"Missing Required Field",
