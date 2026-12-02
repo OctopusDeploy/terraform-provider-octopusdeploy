@@ -1,6 +1,11 @@
 package schemas
 
 import (
+	"context"
+	"fmt"
+	"net/url"
+	"regexp"
+
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
@@ -91,5 +96,101 @@ func getAccountRequiredSensitiveResourceSchema(description string) schema.Attrib
 		Validators: []validator.String{
 			stringvalidator.LengthAtLeast(1),
 		},
+	}
+}
+
+func getAccountAzureEnvironmentResourceSchema() schema.Attribute {
+	return schema.StringAttribute{
+		Description: "The Azure environment associated with this resource. Valid Azure environments are `AzureCloud`, `AzureChinaCloud`, `AzureGermanCloud`, or `AzureUSGovernment`.",
+		Optional:    true,
+		Computed:    true,
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseStateForUnknown(),
+		},
+		Validators: []validator.String{
+			stringvalidator.OneOf("AzureCloud", "AzureChinaCloud", "AzureGermanCloud", "AzureUSGovernment"),
+		},
+	}
+}
+
+func getAccountRequiredUUIDResourceSchema(description string) schema.Attribute {
+	return schema.StringAttribute{
+		Description: description,
+		Required:    true,
+		Validators:  []validator.String{accountUUIDValidator()},
+	}
+}
+
+func getAccountApplicationIdResourceSchema() schema.Attribute {
+	return getAccountRequiredUUIDResourceSchema("The application ID of this resource.")
+}
+
+func getAccountSubscriptionIdResourceSchema() schema.Attribute {
+	return getAccountRequiredUUIDResourceSchema("The subscription ID of this resource.")
+}
+
+func getAccountTenantIdResourceSchema() schema.Attribute {
+	return getAccountRequiredUUIDResourceSchema("The tenant ID of this resource.")
+}
+
+func getAccountAuthenticationEndpointResourceSchema() schema.Attribute {
+	return schema.StringAttribute{
+		Description: "The authentication endpoint URI for this resource.",
+		Optional:    true,
+		Validators:  []validator.String{httpsURLValidator{}},
+	}
+}
+
+func getAccountResourceManagerEndpointResourceSchema() schema.Attribute {
+	return schema.StringAttribute{
+		Description: "The resource manager endpoint URI for this resource.",
+		Optional:    true,
+		Validators:  []validator.String{httpsURLValidator{}},
+	}
+}
+
+// accountUUIDValidator accepts the same canonical form as the SDK's validation.IsUUID.
+func accountUUIDValidator() validator.String {
+	return stringvalidator.RegexMatches(
+		regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`),
+		"must be a valid UUID",
+	)
+}
+
+// httpsURLValidator matches the SDK's validation.IsURLWithHTTPS: a non-empty URL with a host and the https scheme.
+type httpsURLValidator struct{}
+
+func (v httpsURLValidator) Description(context.Context) string {
+	return "value must be a URL with the https scheme"
+}
+
+func (v httpsURLValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v httpsURLValidator) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	value := req.ConfigValue.ValueString()
+	if value == "" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid URL", fmt.Sprintf("expected %s not to be empty", req.Path))
+		return
+	}
+
+	u, err := url.Parse(value)
+	if err != nil {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid URL", fmt.Sprintf("expected %s to be a valid url, got %v: %+v", req.Path, value, err))
+		return
+	}
+
+	if u.Host == "" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid URL", fmt.Sprintf("expected %s to have a host, got %v", req.Path, value))
+		return
+	}
+
+	if u.Scheme != "https" {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid URL", fmt.Sprintf("expected %s to have a url with schema of: %q, got %v", req.Path, "https", value))
 	}
 }

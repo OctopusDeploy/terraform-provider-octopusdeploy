@@ -53,6 +53,17 @@ func flattenAccountOptionalString(value string, current types.String) types.Stri
 	return types.StringValue(value)
 }
 
+// flattenAccountAzureEnvironment maps azure_environment. The SDK never sent it to the API, so a configured value only
+// produced a diff on every plan; keeping the configured value when the API returns none lets the apply succeed
+// instead of failing with an inconsistent result.
+func flattenAccountAzureEnvironment(value string, current types.String) types.String {
+	if value == "" && !current.IsNull() && !current.IsUnknown() {
+		return current
+	}
+
+	return types.StringValue(value)
+}
+
 // flattenAccountStringList returns the API's list, keeping a configured empty list as empty and anything else that is
 // empty as null.
 func flattenAccountStringList(values []string, current types.List) types.List {
