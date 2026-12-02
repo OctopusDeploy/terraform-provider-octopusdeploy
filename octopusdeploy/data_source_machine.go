@@ -2,6 +2,7 @@ package octopusdeploy
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/client"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
@@ -128,12 +129,18 @@ func dataMachineReadByName(d *schema.ResourceData, m interface{}) error {
 			d.Set("endpoint_communicationstyle", machine.Endpoint.GetCommunicationStyle())
 			d.Set("endpoint_id", endpointResource.GetID())
 			d.Set("endpoint_proxyid", endpointResource.ProxyID)
-			d.Set("endpoint_tentacleversiondetails_upgradelocked", endpointResource.TentacleVersionDetails.UpgradeLocked)
-			d.Set("endpoint_tentacleversiondetails_upgraderequired", endpointResource.TentacleVersionDetails.UpgradeRequired)
-			d.Set("endpoint_tentacleversiondetails_upgradesuggested", endpointResource.TentacleVersionDetails.UpgradeSuggested)
-			d.Set("endpoint_tentacleversiondetails_version", endpointResource.TentacleVersionDetails.Version)
+			// Only Tentacle endpoints have version details; other targets left this nil and panicked. The schema
+			// types the upgrade flags as strings, so format them; setting the bools panicked.
+			if endpointResource.TentacleVersionDetails != nil {
+				d.Set("endpoint_tentacleversiondetails_upgradelocked", strconv.FormatBool(endpointResource.TentacleVersionDetails.UpgradeLocked))
+				d.Set("endpoint_tentacleversiondetails_upgraderequired", strconv.FormatBool(endpointResource.TentacleVersionDetails.UpgradeRequired))
+				d.Set("endpoint_tentacleversiondetails_upgradesuggested", strconv.FormatBool(endpointResource.TentacleVersionDetails.UpgradeSuggested))
+				d.Set("endpoint_tentacleversiondetails_version", endpointResource.TentacleVersionDetails.Version)
+			}
 			d.Set("endpoint_thumbprint", endpointResource.Thumbprint)
-			d.Set("endpoint_uri", endpointResource.URI)
+			if endpointResource.URI != nil {
+				d.Set("endpoint_uri", endpointResource.URI.String())
+			}
 			d.Set("environments", machine.EnvironmentIDs)
 			d.Set("haslatestcalamari", machine.HasLatestCalamari)
 			d.Set("isdisabled", machine.IsDisabled)
@@ -145,8 +152,8 @@ func dataMachineReadByName(d *schema.ResourceData, m interface{}) error {
 			d.Set("tenanteddeploymentparticipation", machine.TenantedDeploymentMode)
 			d.Set("tenantids", machine.TenantIDs)
 			d.Set("tenanttags", machine.TenantTags)
-			d.Set("thumbprint", machine.Thumbprint)
-			d.Set("uri", machine.URI)
+			// thumbprint and uri are not schema attributes (they are exposed as endpoint_thumbprint and endpoint_uri);
+			// setting them panicked with "Invalid address to set".
 			d.SetId(machine.GetID())
 
 			return nil

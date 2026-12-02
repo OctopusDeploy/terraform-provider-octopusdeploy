@@ -150,3 +150,48 @@ func TestAccDataSourceVariables(t *testing.T) {
 		}},
 	})
 }
+
+func TestAccDataSourceDeploymentTargets(t *testing.T) {
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	target := "octopusdeploy_cloud_region_deployment_target.target"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+				resource "octopusdeploy_environment" "environment" {
+					name = "environment %[1]s"
+				}
+
+				resource "octopusdeploy_cloud_region_deployment_target" "target" {
+					name                   = "target %[1]s"
+					environments           = [octopusdeploy_environment.environment.id]
+					roles                  = ["cloud-region"]
+					default_worker_pool_id = "WorkerPools-1"
+				}
+
+				data "octopusdeploy_deployment_targets" "found" {
+					partial_name = octopusdeploy_cloud_region_deployment_target.target.name
+					depends_on   = [octopusdeploy_cloud_region_deployment_target.target]
+				}
+
+				data "octopusdeploy_cloud_region_deployment_targets" "found" {
+					partial_name = octopusdeploy_cloud_region_deployment_target.target.name
+					depends_on   = [octopusdeploy_cloud_region_deployment_target.target]
+				}
+
+				data "octopusdeploy_machine" "found" {
+					name       = octopusdeploy_cloud_region_deployment_target.target.name
+					depends_on = [octopusdeploy_cloud_region_deployment_target.target]
+				}`, name),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("data.octopusdeploy_deployment_targets.found", "deployment_targets.#", "1"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_deployment_targets.found", "deployment_targets.0.id", target, "id"),
+				resource.TestCheckResourceAttr("data.octopusdeploy_cloud_region_deployment_targets.found", "cloud_region_deployment_targets.#", "1"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_cloud_region_deployment_targets.found", "cloud_region_deployment_targets.0.id", target, "id"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_machine.found", "id", target, "id"),
+			),
+		}},
+	})
+}
