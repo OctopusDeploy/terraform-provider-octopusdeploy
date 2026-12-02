@@ -2,12 +2,14 @@ package octopusdeploy_framework
 
 import (
 	"context"
+	goerrors "errors"
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/client"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/tagsets"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/tenants"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -16,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"log"
+	"net/http"
 	"slices"
 	"strings"
 )
@@ -69,11 +72,17 @@ func (r *tagTypeResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	tagSet, err := tagsets.GetByID(r.Config.Client, tagSetSpaceID, tagSetID)
 	if err != nil {
-		processUnknownTagSetError(ctx, data, err, resp.Diagnostics)
+		if err := errors.ProcessApiErrorV2(ctx, resp, data, err, "tag set"); err != nil {
+			resp.Diagnostics.AddError("unable to load tag set", err.Error())
+		}
+		return
 	}
 
 	tag := schemas.MapFromStateToTag(data)
-	findByIdOrNameAndSetTag(ctx, data, tag, tagSet)
+	if !findByIdOrNameAndSetTag(ctx, data, tag, tagSet) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("Tag read (%s)", tag.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -89,7 +98,10 @@ func (r *tagTypeResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	tagCreate(ctx, data, resp.Diagnostics, r.Client)
+	resp.Diagnostics.Append(tagCreate(ctx, data, r.Client)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("tag created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -122,7 +134,7 @@ func (t *tagTypeResource) Update(ctx context.Context, req resource.UpdateRequest
 		if err != nil {
 			// if spaceID has changed, tag has been deleted, recreate required
 			if !targetSpaceId.Equal(state.TagSetSpaceId) {
-				tagCreate(ctx, data, resp.Diagnostics, t.Client)
+				resp.Diagnostics.Append(tagCreate(ctx, data, t.Client)...)
 				if !resp.Diagnostics.HasError() {
 					resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 				}
@@ -189,7 +201,7 @@ func (t *tagTypeResource) Update(ctx context.Context, req resource.UpdateRequest
 			return
 		}
 
-		if err := findByIdOrNameAndSetTag(ctx, data, tag, updatedTagSet); err != nil {
+		if !findByIdOrNameAndSetTag(ctx, data, tag, updatedTagSet) {
 			resp.Diagnostics.AddError("Failed to find updated tag", "")
 			return
 		}
@@ -200,7 +212,7 @@ func (t *tagTypeResource) Update(ctx context.Context, req resource.UpdateRequest
 
 	tagSet, err := tagsets.GetByID(t.Client, tagSetSpaceID, tagSetID)
 	if err != nil {
-		processUnknownTagSetError(ctx, data, err, resp.Diagnostics)
+		resp.Diagnostics.AddError("unable to load tag set", err.Error())
 		return
 	}
 
@@ -255,7 +267,10 @@ func (r *tagTypeResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	tagSet, err := tagsets.GetByID(r.Config.Client, tagSetSpaceID, tagSetID)
 	if err != nil {
-		processUnknownTagSetError(ctx, data, err, resp.Diagnostics)
+		// A tag set that is already gone took the tag with it.
+		if !isNotFound(err) {
+			resp.Diagnostics.AddError("unable to load tag set", err.Error())
+		}
 		return
 	}
 
@@ -264,13 +279,13 @@ func (r *tagTypeResource) Delete(ctx context.Context, req resource.DeleteRequest
 	// verify tag is not associated with a tenant
 	isUsed, err := isTagUsedByTenants(ctx, r.Config.Client, tagSetSpaceID, tag)
 	if err != nil {
-		data.ID = types.StringValue("")
 		resp.Diagnostics.AddError("Failed to check if tag is used by tenants", err.Error())
+		return
 	}
 
 	if isUsed {
-		data.ID = types.StringValue("")
 		resp.Diagnostics.AddError("the tag may not be deleted; it is being used by one or more tenant(s)", "")
+		return
 	}
 
 	// tag is known and not associated with a tenant, therefore it may be deleted
@@ -291,24 +306,25 @@ func (r *tagTypeResource) Delete(ctx context.Context, req resource.DeleteRequest
 	}
 }
 
-func tagCreate(ctx context.Context, data *schemas.TagResourceModel, diag diag.Diagnostics, client *client.Client) diag.Diagnostics {
+func tagCreate(ctx context.Context, data *schemas.TagResourceModel, client *client.Client) diag.Diagnostics {
+	var diags diag.Diagnostics
 	tflog.Info(ctx, "creating tag")
 
 	tagSetID := data.TagSetId.ValueString()
 	tagSetSpaceID := data.TagSetSpaceId.ValueString()
 
 	tagSet, err := tagsets.GetByID(client, tagSetSpaceID, tagSetID)
-
 	if err != nil {
-		processUnknownTagSetError(ctx, data, err, diag)
-		return diag
+		diags.AddError("unable to load tag set", err.Error())
+		return diags
 	}
 
 	name := data.Name.ValueString()
 
 	for _, tag := range tagSet.Tags {
 		if tag.Name == name {
-			diag.AddError(`the tag name '%s' is already in use by another tag in this tag set; tag names must be unique`, name)
+			diags.AddError("Tag name already exists", fmt.Sprintf("the tag name '%s' is already in use by another tag in this tag set; tag names must be unique", name))
+			return diags
 		}
 	}
 
@@ -320,10 +336,14 @@ func tagCreate(ctx context.Context, data *schemas.TagResourceModel, diag diag.Di
 
 	updatedTagSet, err := tagsets.Update(client, tagSet)
 	if err != nil {
-		diag.AddError(`unable to update tag set`, err.Error())
+		diags.AddError("unable to update tag set", err.Error())
+		return diags
 	}
 
-	return findByIdOrNameAndSetTag(ctx, data, tag, updatedTagSet)
+	if !findByIdOrNameAndSetTag(ctx, data, tag, updatedTagSet) {
+		diags.AddError("Failed to find created tag", fmt.Sprintf("the tag '%s' was not in the tag set returned by the API", name))
+	}
+	return diags
 }
 
 func isTagUsedByTenants(ctx context.Context, octopus *client.Client, spaceID string, tag *tagsets.Tag) (bool, error) {
@@ -337,13 +357,15 @@ func isTagUsedByTenants(ctx context.Context, octopus *client.Client, spaceID str
 	return len(tenants.Items) > 0, nil
 }
 
-func findByIdOrNameAndSetTag(ctx context.Context, data *schemas.TagResourceModel, tag *tagsets.Tag, tagSet *tagsets.TagSet) diag.Diagnostics {
+// findByIdOrNameAndSetTag maps the tag set's tag matching tag by name, or else by ID, into data. It returns false if
+// the tag set has no such tag.
+func findByIdOrNameAndSetTag(ctx context.Context, data *schemas.TagResourceModel, tag *tagsets.Tag, tagSet *tagsets.TagSet) bool {
 	for _, t := range tagSet.Tags {
 		if t.Name == tag.Name {
 			schemas.MapFromTagToState(data, t, tagSet)
 
 			tflog.Info(ctx, fmt.Sprintf("tag (%s)", tag.ID))
-			return nil
+			return true
 		}
 	}
 
@@ -351,29 +373,17 @@ func findByIdOrNameAndSetTag(ctx context.Context, data *schemas.TagResourceModel
 		if t.ID == tag.ID {
 			schemas.MapFromTagToState(data, t, tagSet)
 			tflog.Info(ctx, fmt.Sprintf("tag (%s)", tag.ID))
-			return nil
+			return true
 		}
 	}
 
-	tflog.Info(ctx, fmt.Sprintf("%s (%s) not found; deleting from state", tag.ID, tag.ID))
-	data.ID = types.StringValue("")
-	return nil
+	tflog.Info(ctx, fmt.Sprintf("tag (%s) not found", tag.ID))
+	return false
 }
 
-func processUnknownTagSetError(ctx context.Context, data *schemas.TagResourceModel, err error, diag diag.Diagnostics) {
-	if err == nil {
-		return
-	}
-
-	if apiError, ok := err.(*core.APIError); ok {
-		if apiError.StatusCode == 404 {
-			tflog.Info(ctx, fmt.Sprintf("tag set (%s) not found; deleting tag from state", data.ID))
-			data.ID = types.StringValue("")
-			return
-		}
-	}
-
-	diag.AddError("Processing unknown tag set failed", err.Error())
+func isNotFound(err error) bool {
+	var apiError *core.APIError
+	return goerrors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound
 }
 
 func (t *tagTypeResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
