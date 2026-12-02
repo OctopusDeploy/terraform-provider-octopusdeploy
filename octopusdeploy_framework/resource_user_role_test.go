@@ -114,6 +114,29 @@ func TestAccOctopusDeployUserRoleImport(t *testing.T) {
 	})
 }
 
+// The server never stores supported_restrictions. As with the SDK, applying it succeeds and the next plan shows the
+// difference, rather than failing the apply.
+func TestAccOctopusDeployUserRoleSupportedRestrictionsNotStored(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccUserRoleCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
+					name                   = "%s"
+					supported_restrictions = ["Environments"]
+				}`, localName, name),
+				Check:              resource.TestCheckResourceAttr("octopusdeploy_user_role."+localName, "supported_restrictions.0", "Environments"),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func testAccUserRoleBasic(localName string, name string) string {
 	return fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
 		name = "%s"

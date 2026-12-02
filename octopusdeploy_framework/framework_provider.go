@@ -106,6 +106,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewDeploymentTargetsDataSource,
 		NewMachineDataSource,
 		NewWorkerPoolsDataSource,
+		NewUserRolesDataSource,
 	}
 }
 
@@ -208,6 +209,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewSSHConnectionDeploymentTargetResource,
 		NewStaticWorkerPoolResource,
 		NewDynamicWorkerPoolResource,
+		NewUserRoleResource,
 	}
 }
 

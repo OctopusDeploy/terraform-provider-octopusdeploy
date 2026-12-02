@@ -3,6 +3,7 @@ package octopusdeploy_framework
 import (
 	"context"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -54,6 +55,37 @@ func optionalString(value string, prior types.String) types.String {
 		return types.StringNull()
 	}
 	return types.StringValue(value)
+}
+
+// optionalStringList maps an API value to an optional, non-computed list: an empty API list stays null when the
+// prior value (plan or state) was null.
+func optionalStringList(values []string, prior types.List) types.List {
+	if len(values) == 0 && prior.IsNull() {
+		return types.ListNull(types.StringType)
+	}
+	return stringList(values)
+}
+
+// optionalStringSet maps an API value to an optional, non-computed set: an empty API list stays null when the prior
+// value (plan or state) was null.
+func optionalStringSet(values []string, prior types.Set) types.Set {
+	if len(values) == 0 && prior.IsNull() {
+		return types.SetNull(types.StringType)
+	}
+	return types.SetValueMust(types.StringType, toStringValues(values))
+}
+
+// stringList maps an API value to a list, which is empty rather than null when the API has no values.
+func stringList(values []string) types.List {
+	return types.ListValueMust(types.StringType, toStringValues(values))
+}
+
+func toStringValues(values []string) []attr.Value {
+	result := make([]attr.Value, 0, len(values))
+	for _, value := range values {
+		result = append(result, types.StringValue(value))
+	}
+	return result
 }
 
 // optionalBool maps an API value to an optional, non-computed attribute: the API's false stays null when the prior

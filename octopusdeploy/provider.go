@@ -18,7 +18,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_kubernetes_agent_deployment_targets":             dataSourceKubernetesAgentDeploymentTargets(),
 			"octopusdeploy_kubernetes_cluster_deployment_targets":           dataSourceKubernetesClusterDeploymentTargets(),
 			"octopusdeploy_teams":                                           dataSourceTeams(),
-			"octopusdeploy_user_roles":                                      dataSourceUserRoles(),
 		},
 		ResourcesMap: map[string]*schema.Resource{
 			"octopusdeploy_azure_cloud_service_deployment_target":          resourceAzureCloudServiceDeploymentTarget(),
@@ -27,7 +26,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_kubernetes_agent_deployment_target":             resourceKubernetesAgentDeploymentTarget(),
 			"octopusdeploy_kubernetes_cluster_deployment_target":           resourceKubernetesClusterDeploymentTarget(),
 			"octopusdeploy_polling_subscription_id":                        resourcePollingSubscriptionId(),
-			"octopusdeploy_user_role":                                      resourceUserRole(),
 		},
 		Schema: map[string]*schema.Schema{
 			"address": {
