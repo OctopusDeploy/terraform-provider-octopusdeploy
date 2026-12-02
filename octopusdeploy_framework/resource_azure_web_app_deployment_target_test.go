@@ -4,7 +4,9 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -147,6 +149,55 @@ func TestAccOctopusDeployAzureWebAppDeploymentTargetImport(t *testing.T) {
 			},
 		},
 	})
+}
+
+// Moved from the SDK package (octopusdeploy/resource_azure_web_app_deployment_target_test.go).
+func TestAccOctopusDeployAzureWebAppDeploymentTargetTenantedDeploymentParticipation(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	resourceName := "octopusdeploy_azure_web_app_deployment_target." + localName
+	tenantedDeploymentMode := core.TenantedDeploymentModeTenantedOrUntenanted
+	webAppName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAzureWebAppDeploymentTargetCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Check: resource.ComposeTestCheckFunc(
+					testAccAzureWebAppDeploymentTargetExists(resourceName),
+					resource.TestCheckResourceAttr(resourceName, "name", name),
+					resource.TestCheckResourceAttr(resourceName, "tenanted_deployment_participation", string(tenantedDeploymentMode)),
+					resource.TestCheckResourceAttr(resourceName, "web_app_name", webAppName),
+				),
+				Config: testAccAzureWebAppDeploymentTargetTenantedDeploymentParticipation(localName, name, tenantedDeploymentMode, webAppName),
+			},
+		},
+	})
+}
+
+func testAccAzureWebAppDeploymentTargetTenantedDeploymentParticipation(localName string, name string, tenantedDeploymentParticipation core.TenantedDeploymentMode, webAppName string) string {
+	azureAccLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	azureAccName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	azureAccDescription := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	azureAccPassword := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentDescription := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	resourceGroupName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	return testAccAzureServicePrincipalAccountBasic(azureAccLocalName, azureAccName, azureAccDescription, uuid.New(), uuid.New(), uuid.New(), azureAccPassword, core.TenantedDeploymentModeTenantedOrUntenanted) + "\n" +
+		testAccEnvironment(environmentLocalName, environmentName, environmentDescription, false, acctest.RandIntRange(5, 10), false) + "\n" +
+		fmt.Sprintf(`resource "octopusdeploy_azure_web_app_deployment_target" "%s" {
+			account_id                        = octopusdeploy_azure_service_principal.%s.id
+			environments                      = [octopusdeploy_environment.%s.id]
+			name                              = "%s"
+			resource_group_name               = "%s"
+			roles                             = ["test role"]
+			tenanted_deployment_participation = "%s"
+			web_app_name                      = "%s"
+		}`, localName, azureAccLocalName, environmentLocalName, name, resourceGroupName, tenantedDeploymentParticipation, webAppName)
 }
 
 func testAccAzureWebAppDeploymentTargetBasic(localName, environmentLocalName, accountLocalName, name, environmentName, accountName, resourceGroupName, webAppName string) string {
