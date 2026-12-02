@@ -101,6 +101,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewCloudRegionDeploymentTargetsDataSource,
 		NewListeningTentacleDeploymentTargetsDataSource,
 		NewPollingTentacleDeploymentTargetsDataSource,
+		NewOfflinePackageDropDeploymentTargetsDataSource,
 	}
 }
 
@@ -199,6 +200,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewCloudRegionDeploymentTargetResource,
 		NewListeningTentacleDeploymentTargetResource,
 		NewPollingTentacleDeploymentTargetResource,
+		NewOfflinePackageDropDeploymentTargetResource,
 	}
 }
 
