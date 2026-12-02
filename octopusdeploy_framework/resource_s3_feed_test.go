@@ -64,6 +64,47 @@ func TestAccOctopusDeployS3Feed(t *testing.T) {
 	})
 }
 
+// The server does not store username/password on S3 feeds; this checks setting them causes no errors or drift.
+func TestAccOctopusDeployS3FeedUsernamePassword(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_s3_feed." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(username, password string) string {
+		return fmt.Sprintf(`
+			resource "octopusdeploy_s3_feed" "%s" {
+				name                    = "%s"
+				use_machine_credentials = false
+				access_key              = "access-key"
+				secret_key              = "secret-key"
+				username                = "%s"
+				password                = "%s"
+			}`, localName, name, username, password)
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             func(s *terraform.State) error { return testS3FeedCheckDestroy(s) },
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("user-one", "password-one"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "use_machine_credentials", "false"),
+					resource.TestCheckResourceAttr(prefix, "username", "user-one"),
+					resource.TestCheckResourceAttr(prefix, "password", "password-one"),
+				),
+			},
+			{
+				Config: config("user-two", "password-two"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "username", "user-two"),
+					resource.TestCheckResourceAttr(prefix, "password", "password-two"),
+				),
+			},
+		},
+	})
+}
+
 func testAssertS3FeedAttributes(expected s3FeedTestData, prefix string) resource.TestCheckFunc {
 	return resource.ComposeTestCheckFunc(
 		resource.TestCheckResourceAttr(prefix, "name", expected.name),

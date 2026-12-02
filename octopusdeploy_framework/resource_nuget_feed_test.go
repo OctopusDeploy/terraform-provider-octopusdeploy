@@ -9,6 +9,54 @@ import (
 	"testing"
 )
 
+// The server decides package acquisition locations from the feed type and ignores what the client sends.
+func TestAccOctopusDeployNuGetFeedPackageAcquisitionLocationOptions(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_nuget_feed." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(options string) string {
+		return fmt.Sprintf(`
+			resource "octopusdeploy_nuget_feed" "%s" {
+				name                                 = "%s"
+				feed_uri                             = "http://test.com"
+				package_acquisition_location_options = %s
+			}`, localName, name, options)
+	}
+
+	t.Run("server values", func(t *testing.T) {
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { TestAccPreCheck(t) },
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			CheckDestroy:             testOctopusDeployNuGetFeedDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: config(`["Server", "ExecutionTarget"]`),
+					Check: resource.ComposeTestCheckFunc(
+						resource.TestCheckResourceAttr(prefix, "package_acquisition_location_options.#", "2"),
+						resource.TestCheckResourceAttr(prefix, "package_acquisition_location_options.0", "Server"),
+						resource.TestCheckResourceAttr(prefix, "package_acquisition_location_options.1", "ExecutionTarget"),
+					),
+				},
+			},
+		})
+	})
+
+	t.Run("other values", func(t *testing.T) {
+		t.Skip("the server ignores the value, so anything but its own list fails with an inconsistent result after apply")
+		resource.Test(t, resource.TestCase{
+			PreCheck:                 func() { TestAccPreCheck(t) },
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			CheckDestroy:             testOctopusDeployNuGetFeedDestroy,
+			Steps: []resource.TestStep{
+				{
+					Config: config(`["ExecutionTarget"]`),
+					Check:  resource.TestCheckResourceAttr(prefix, "package_acquisition_location_options.#", "1"),
+				},
+			},
+		})
+	})
+}
+
 func TestAccOctopusDeployNuGetFeedBasic(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_nuget_feed." + localName

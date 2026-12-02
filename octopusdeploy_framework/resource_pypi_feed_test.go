@@ -22,23 +22,27 @@ func TestAccOctopusDeployPyPiFeed(t *testing.T) {
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 		Steps: []resource.TestStep{
 			{
-				Config: testPyPiFeed(localName, name, "https://pypi.org/simple", 3),
+				Config: testPyPiFeed(localName, name, "https://pypi.org/simple", testFeedDownloadSettings(3, 15)),
 				Check: resource.ComposeTestCheckFunc(
 					testPyPiFeedExists(prefix),
 					testFeedUsernameOnServer(prefix, "username"),
 					resource.TestCheckResourceAttr(prefix, "name", name),
 					resource.TestCheckResourceAttr(prefix, "feed_uri", "https://pypi.org/simple"),
 					resource.TestCheckResourceAttr(prefix, "download_attempts", "3"),
+					resource.TestCheckResourceAttr(prefix, "download_retry_backoff_seconds", "15"),
+					testFeedDownloadSettingsOnServer(prefix, 3, 15),
 				),
 			},
 			{
-				Config: testPyPiFeed(localName, updatedName, "https://test.pypi.org/simple", 5),
+				Config: testPyPiFeed(localName, updatedName, "https://test.pypi.org/simple", testFeedDownloadSettings(5, 20)),
 				Check: resource.ComposeTestCheckFunc(
 					testPyPiFeedExists(prefix),
 					testFeedUsernameOnServer(prefix, "username"),
 					resource.TestCheckResourceAttr(prefix, "name", updatedName),
 					resource.TestCheckResourceAttr(prefix, "feed_uri", "https://test.pypi.org/simple"),
 					resource.TestCheckResourceAttr(prefix, "download_attempts", "5"),
+					resource.TestCheckResourceAttr(prefix, "download_retry_backoff_seconds", "20"),
+					testFeedDownloadSettingsOnServer(prefix, 5, 20),
 				),
 			},
 			{
@@ -47,18 +51,27 @@ func TestAccOctopusDeployPyPiFeed(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"password"},
 			},
+			{
+				// Removing the settings from config goes back to the schema defaults.
+				Config: testPyPiFeed(localName, updatedName, "https://test.pypi.org/simple", ""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "download_attempts", "5"),
+					resource.TestCheckResourceAttr(prefix, "download_retry_backoff_seconds", "10"),
+					testFeedDownloadSettingsOnServer(prefix, 5, 10),
+				),
+			},
 		},
 	})
 }
 
-func testPyPiFeed(localName, name, feedURI string, downloadAttempts int) string {
+func testPyPiFeed(localName, name, feedURI string, downloadSettings string) string {
 	return fmt.Sprintf(`resource "octopusdeploy_pypi_feed" "%s" {
 		name              = "%s"
 		feed_uri          = "%s"
-		download_attempts = %d
 		username          = "username"
 		password          = "password"
-	}`, localName, name, feedURI, downloadAttempts)
+		%s
+	}`, localName, name, feedURI, downloadSettings)
 }
 
 func testPyPiFeedExists(prefix string) resource.TestCheckFunc {

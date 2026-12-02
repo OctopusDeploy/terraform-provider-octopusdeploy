@@ -71,6 +71,46 @@ func TestAccOctopusDeployAzureFeed(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployAzureFeedDownloadSettings(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_azure_container_registry." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(downloadSettings string) string {
+		return fmt.Sprintf(`
+			resource "octopusdeploy_azure_container_registry" "%s" {
+				name     = "%s"
+				feed_uri = "https://azure.io.test"
+				username = "username"
+				password = "password"
+				%s
+			}`, localName, name, downloadSettings)
+	}
+	checks := func(attempts, backoff int) resource.TestCheckFunc {
+		return resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(prefix, "download_attempts", fmt.Sprint(attempts)),
+			resource.TestCheckResourceAttr(prefix, "download_retry_backoff_seconds", fmt.Sprint(backoff)),
+			testFeedDownloadSettingsOnServer(prefix, attempts, backoff),
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             func(s *terraform.State) error { return testAzureFeedCheckDestroy(s) },
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config(testFeedDownloadSettings(3, 15)), Check: checks(3, 15)},
+			{Config: config(testFeedDownloadSettings(4, 20)), Check: checks(4, 20)},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{Config: config(""), Check: checks(5, 10)},
+		},
+	})
+}
+
 func testAzureFeedBasic(data azureFeedTestData, localName string) string {
 	return fmt.Sprintf(`
 		resource "octopusdeploy_azure_container_registry" "%s" {
