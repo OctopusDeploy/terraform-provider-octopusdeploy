@@ -92,6 +92,105 @@ func TestAccOctopusDeployVariableBasic(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployVariableSensitiveValue(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_variable." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := func(valueAttributes string) string {
+		return fmt.Sprintf(`%s
+			resource "octopusdeploy_project" "project" {
+				name             = "%s"
+				lifecycle_id     = "%s"
+				project_group_id = "%s"
+			}
+
+			resource "octopusdeploy_variable" "%s" {
+				name     = "%s"
+				owner_id = octopusdeploy_project.project.id
+				%s
+			}`, space.ProviderConfig(), name, space.LifecycleID, space.ProjectGroupID, localName, name, valueAttributes)
+	}
+	sensitive := func(value string) string {
+		return fmt.Sprintf(`
+				type            = "Sensitive"
+				is_sensitive    = true
+				sensitive_value = "%s"`, value)
+	}
+	checkOnServer := func(isSensitive bool, value string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			rs := s.RootModule().Resources[prefix]
+			v, err := variables.GetByID(space.Client, space.ID, rs.Primary.Attributes["owner_id"], rs.Primary.ID)
+			if err != nil {
+				return err
+			}
+			if v.IsSensitive != isSensitive {
+				return fmt.Errorf("IsSensitive on the server = %v, want %v", v.IsSensitive, isSensitive)
+			}
+			if v.Value != value {
+				return fmt.Errorf("value on the server = %q, want %q", v.Value, value)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(sensitive("first-secret")),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "type", "Sensitive"),
+					resource.TestCheckResourceAttr(prefix, "is_sensitive", "true"),
+					resource.TestCheckResourceAttr(prefix, "sensitive_value", "first-secret"),
+					resource.TestCheckNoResourceAttr(prefix, "value"),
+					// The server never returns sensitive values.
+					checkOnServer(true, ""),
+				),
+			},
+			{
+				Config:   config(sensitive("first-secret")),
+				PlanOnly: true,
+			},
+			{
+				Config: config(sensitive("second-secret")),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "sensitive_value", "second-secret"),
+					checkOnServer(true, ""),
+				),
+			},
+			{
+				Config:   config(sensitive("second-secret")),
+				PlanOnly: true,
+			},
+			{
+				ResourceName: prefix,
+				ImportState:  true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					rs := s.RootModule().Resources[prefix]
+					return rs.Primary.Attributes["owner_id"] + ":" + rs.Primary.ID, nil
+				},
+				ImportStateVerify: true,
+				// Read keeps is_editable and is_sensitive from prior state only, so an import leaves them unset.
+				ImportStateVerifyIgnore: []string{"sensitive_value", "is_editable", "is_sensitive"},
+			},
+			{
+				Config: config(`
+				type  = "String"
+				value = "plain-value"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "is_sensitive", "false"),
+					resource.TestCheckNoResourceAttr(prefix, "sensitive_value"),
+					resource.TestCheckResourceAttr(prefix, "value", "plain-value"),
+					checkOnServer(false, "plain-value"),
+				),
+			},
+		},
+	})
+}
+
 func testVariableBasic(spaceID string, spaceName string, environmentLocalName string,
 	environmentName string,
 	lifecycleLocalName string, lifecycleName string, projectGroupLocalName string, projectGroupName string, projectLocalName string, projectName string, channelLocalName string, channelName string, localName string, name string, description string, isSensitive bool, value string, variableType string) string {
