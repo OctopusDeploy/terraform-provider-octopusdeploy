@@ -150,6 +150,10 @@ func (r *gitTriggerResource) Update(ctx context.Context, req resource.UpdateRequ
 	updatedGitTrigger.ID = gitTrigger.ID
 
 	updatedGitTrigger, err = client.ProjectTriggers.Update(updatedGitTrigger)
+	if err != nil {
+		resp.Diagnostics.AddError("unable to update Git Trigger", err.Error())
+		return
+	}
 	tflog.Info(ctx, fmt.Sprintf("Git Trigger updated (%s)", data.ID))
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

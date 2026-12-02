@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -49,6 +50,8 @@ func TestAccOctopusDeployGitTrigger(t *testing.T) {
 		includePaths: []string{},
 		excludePaths: []string{},
 	}
+	rejected := minimal
+	rejected.dependency = "missing"
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy:             testAccGitTriggerCheckDestroy(space),
@@ -104,6 +107,11 @@ func TestAccOctopusDeployGitTrigger(t *testing.T) {
 					resource.TestCheckResourceAttr(prefix, "sources.0.exclude_file_paths.#", "0"),
 					testAccGitTriggerMatchesServer(space, prefix, localName, minimal),
 				),
+			},
+			{
+				// The server rejects an unknown Git dependency, and the update must report it.
+				Config:      testAccGitTriggerConfig(space, localName, rejected),
+				ExpectError: regexp.MustCompile(`(?s)Git dependency 'missing'.*does\s+not\s+exist`),
 			},
 		},
 	})
