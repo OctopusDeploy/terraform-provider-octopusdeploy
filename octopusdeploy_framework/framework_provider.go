@@ -102,6 +102,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewListeningTentacleDeploymentTargetsDataSource,
 		NewPollingTentacleDeploymentTargetsDataSource,
 		NewOfflinePackageDropDeploymentTargetsDataSource,
+		NewSSHConnectionDeploymentTargetsDataSource,
 	}
 }
 
@@ -201,6 +202,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewListeningTentacleDeploymentTargetResource,
 		NewPollingTentacleDeploymentTargetResource,
 		NewOfflinePackageDropDeploymentTargetResource,
+		NewSSHConnectionDeploymentTargetResource,
 	}
 }
 
