@@ -76,8 +76,9 @@ resource "octopusdeploy_static_worker_pool" "pool" {
 }
 
 // upgradeAndRollbackSteps applies config with 1.22.1, checks this build plans no change, applies changedConfig with
-// this build so it writes the state, then checks 1.22.1 plans no change for that state. This build is given the
-// registry's provider address, as customers have it, so 1.22.1 can read the state it writes.
+// this build so it writes the state, then checks 1.22.1 plans no change for that state, and this build plans no change
+// for the state 1.22.1 then wrote. This build is given the registry's provider address, as customers have it, so 1.22.1
+// can read the state it writes.
 func upgradeAndRollbackSteps(t *testing.T, config, changedConfig string) []resource.TestStep {
 	t.Setenv(resource.EnvTfAccProviderNamespace, "octopusdeploy")
 
@@ -102,6 +103,15 @@ func upgradeAndRollbackSteps(t *testing.T, config, changedConfig string) []resou
 		{
 			ExternalProviders: releasedProvider("1.22.1"),
 			Config:            changedConfig,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectEmptyPlan(),
+				},
+			},
+		},
+		{
+			ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+			Config:                   changedConfig,
 			ConfigPlanChecks: resource.ConfigPlanChecks{
 				PreApply: []plancheck.PlanCheck{
 					plancheck.ExpectEmptyPlan(),
