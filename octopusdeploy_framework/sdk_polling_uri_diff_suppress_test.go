@@ -17,11 +17,13 @@ import (
 // attached to the worker or the polling tentacle target.
 // See https://github.com/OctopusDeploy/terraform-provider-octopusdeploy/issues/269.
 //
-// The affected resources are still implemented with the SDK, so these tests read
-// the schemas through the exported SDK provider.
+// The resources below are still implemented with the SDK, so these tests read
+// the schemas through the exported SDK provider. The Framework kubernetes agent
+// worker keeps the URI casing in its own Read; see
+// TestKubernetesAgentWorkerKeepsUriCasing.
 
 func TestSdkPollingURIDiffSuppress(t *testing.T) {
-	attribute := sdkResourceAttribute(t, "octopusdeploy_kubernetes_agent_worker", "uri")
+	attribute := sdkResourceAttribute(t, "octopusdeploy_kubernetes_agent_deployment_target", "uri")
 	require.NotNil(t, attribute.DiffSuppressFunc)
 
 	testCases := []struct {
@@ -50,7 +52,6 @@ func TestSdkPollingURIAttributesSuppressCasingOnResources(t *testing.T) {
 		resource  string
 		attribute string
 	}{
-		{"octopusdeploy_kubernetes_agent_worker", "uri"},
 		{"octopusdeploy_kubernetes_agent_deployment_target", "uri"},
 		{"octopusdeploy_polling_tentacle_deployment_target", "tentacle_url"},
 	}
@@ -73,7 +74,6 @@ func TestSdkPollingURIAttributesDoNotSuppressOnDataSources(t *testing.T) {
 		listField  string
 		attribute  string
 	}{
-		{"octopusdeploy_kubernetes_agent_workers", "kubernetes_agent_workers", "uri"},
 		{"octopusdeploy_kubernetes_agent_deployment_targets", "kubernetes_agent_deployment_targets", "uri"},
 		{"octopusdeploy_polling_tentacle_deployment_targets", "polling_tentacle_deployment_targets", "tentacle_url"},
 	}
