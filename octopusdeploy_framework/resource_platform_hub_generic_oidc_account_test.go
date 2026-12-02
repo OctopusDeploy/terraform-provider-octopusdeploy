@@ -153,3 +153,24 @@ func testPlatformHubGenericOidcAccountCheckDestroy(s *terraform.State) error {
 
 	return nil
 }
+
+// Regression test: creating the account without execution_subject_keys failed with a value conversion error.
+func TestAccPlatformHubGenericOidcAccountWithoutSubjectKeys(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testPlatformHubAccountCheckDestroy("octopusdeploy_platform_hub_generic_oidc_account"),
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`resource "octopusdeploy_platform_hub_generic_oidc_account" "%s" {
+					name     = "%s"
+					audience = "api://default"
+				}`, localName, name),
+				Check: testPlatformHubAccountExists("octopusdeploy_platform_hub_generic_oidc_account." + localName),
+			},
+		},
+	})
+}

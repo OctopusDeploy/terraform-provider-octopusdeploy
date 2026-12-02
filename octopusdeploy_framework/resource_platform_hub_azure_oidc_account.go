@@ -6,6 +6,7 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -170,21 +171,21 @@ func expandPlatformHubAzureOidcAccount(ctx context.Context, model *schemas.Platf
 	if !model.Description.IsNull() {
 		account.SetDescription(model.Description.ValueString())
 	}
-	if !model.ExecutionSubjectKeys.IsNull() {
+	if !model.ExecutionSubjectKeys.IsNull() && !model.ExecutionSubjectKeys.IsUnknown() {
 		var executionSubjectKeys []string
 		diags.Append(model.ExecutionSubjectKeys.ElementsAs(ctx, &executionSubjectKeys, false)...)
 		if !diags.HasError() {
 			account.ExecutionSubjectKeys = executionSubjectKeys
 		}
 	}
-	if !model.HealthSubjectKeys.IsNull() {
+	if !model.HealthSubjectKeys.IsNull() && !model.HealthSubjectKeys.IsUnknown() {
 		var healthSubjectKeys []string
 		diags.Append(model.HealthSubjectKeys.ElementsAs(ctx, &healthSubjectKeys, false)...)
 		if !diags.HasError() {
 			account.HealthSubjectKeys = healthSubjectKeys
 		}
 	}
-	if !model.AccountTestSubjectKeys.IsNull() {
+	if !model.AccountTestSubjectKeys.IsNull() && !model.AccountTestSubjectKeys.IsUnknown() {
 		var accountTestSubjectKeys []string
 		diags.Append(model.AccountTestSubjectKeys.ElementsAs(ctx, &accountTestSubjectKeys, false)...)
 		if !diags.HasError() {
@@ -223,14 +224,20 @@ func setPlatformHubAzureOidcAccount(ctx context.Context, model *schemas.Platform
 	if account.ExecutionSubjectKeys != nil {
 		executionSubjectKeys, _ := types.SetValueFrom(ctx, types.StringType, account.ExecutionSubjectKeys)
 		model.ExecutionSubjectKeys = executionSubjectKeys
+	} else if model.ExecutionSubjectKeys.IsUnknown() {
+		model.ExecutionSubjectKeys = types.SetValueMust(types.StringType, []attr.Value{})
 	}
 	if account.HealthSubjectKeys != nil {
 		healthSubjectKeys, _ := types.SetValueFrom(ctx, types.StringType, account.HealthSubjectKeys)
 		model.HealthSubjectKeys = healthSubjectKeys
+	} else if model.HealthSubjectKeys.IsUnknown() {
+		model.HealthSubjectKeys = types.SetValueMust(types.StringType, []attr.Value{})
 	}
 	if account.AccountTestSubjectKeys != nil {
 		accountTestSubjectKeys, _ := types.SetValueFrom(ctx, types.StringType, account.AccountTestSubjectKeys)
 		model.AccountTestSubjectKeys = accountTestSubjectKeys
+	} else if model.AccountTestSubjectKeys.IsUnknown() {
+		model.AccountTestSubjectKeys = types.SetValueMust(types.StringType, []attr.Value{})
 	}
 
 	model.Audience = types.StringValue(account.Audience)
