@@ -103,6 +103,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewPollingTentacleDeploymentTargetsDataSource,
 		NewOfflinePackageDropDeploymentTargetsDataSource,
 		NewSSHConnectionDeploymentTargetsDataSource,
+		NewDeploymentTargetsDataSource,
 	}
 }
 

@@ -15,7 +15,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_azure_web_app_deployment_targets":                dataSourceAzureWebAppDeploymentTargets(),
 			"octopusdeploy_certificates":                                    dataSourceCertificates(),
 			"octopusdeploy_channels":                                        dataSourceChannels(),
-			"octopusdeploy_deployment_targets":                              dataSourceDeploymentTargets(),
 			"octopusdeploy_kubernetes_agent_deployment_targets":             dataSourceKubernetesAgentDeploymentTargets(),
 			"octopusdeploy_kubernetes_cluster_deployment_targets":           dataSourceKubernetesClusterDeploymentTargets(),
 			"octopusdeploy_machine":                                         dataSourceMachine(),
