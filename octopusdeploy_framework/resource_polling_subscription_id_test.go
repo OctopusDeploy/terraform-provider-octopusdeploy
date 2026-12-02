@@ -2,12 +2,65 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
+
+// The ID only exists in state, so there is nothing to import from, and the resource never supported import.
+func TestAccOctopusDeployPollingSubscriptionIdImportNotSupported(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_polling_subscription_id." + localName
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccPollingSubscriptionIdCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPollingSubscriptionIdBasic(localName),
+			},
+			{
+				ResourceName:  prefix,
+				ImportState:   true,
+				ImportStateId: "ABCDEFGHIJKLMNOPQRST",
+				ExpectError:   regexp.MustCompile(`(?i)import not implemented|does not support import|doesn't support import`),
+			},
+		},
+	})
+}
+
+// The SDK treated a null and an empty dependencies map as the same, so going between them must keep the ID.
+func TestAccOctopusDeployPollingSubscriptionIdEmptyDependenciesKeepId(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_polling_subscription_id." + localName
+	var id string
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccPollingSubscriptionIdCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccPollingSubscriptionIdBasic(localName),
+				Check:  testAccPollingSubscriptionIdStoreId(prefix, &id),
+			},
+			{
+				Config: fmt.Sprintf(`resource "octopusdeploy_polling_subscription_id" "%s" {
+					dependencies = {}
+				}`, localName),
+				Check: resource.TestCheckResourceAttrPtr(prefix, "id", &id),
+			},
+			{
+				Config: testAccPollingSubscriptionIdBasic(localName),
+				Check:  resource.TestCheckResourceAttrPtr(prefix, "id", &id),
+			},
+		},
+	})
+}
 
 func TestAccOctopusDeployPollingSubscriptionIdBasic(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)

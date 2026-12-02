@@ -25,7 +25,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_azure_web_app_deployment_target":                resourceAzureWebAppDeploymentTarget(),
 			"octopusdeploy_kubernetes_agent_deployment_target":             resourceKubernetesAgentDeploymentTarget(),
 			"octopusdeploy_kubernetes_cluster_deployment_target":           resourceKubernetesClusterDeploymentTarget(),
-			"octopusdeploy_polling_subscription_id":                        resourcePollingSubscriptionId(),
 		},
 		Schema: map[string]*schema.Schema{
 			"address": {

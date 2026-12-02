@@ -210,6 +210,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewStaticWorkerPoolResource,
 		NewDynamicWorkerPoolResource,
 		NewUserRoleResource,
+		NewPollingSubscriptionIDResource,
 	}
 }
 
