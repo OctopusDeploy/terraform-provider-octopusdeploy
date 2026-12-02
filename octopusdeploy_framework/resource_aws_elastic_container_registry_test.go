@@ -45,6 +45,12 @@ func TestAccOctopusDeployAwsEcrFeed(t *testing.T) {
 				Config: testAwsEcrFeedBasic(updateData, localName),
 				Check:  testAssertAwsEcrFeedAttributes(updateData, prefix),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password", "secret_key"},
+			},
 		},
 	})
 }

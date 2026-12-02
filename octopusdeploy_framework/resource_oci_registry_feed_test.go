@@ -45,6 +45,12 @@ func TestAccOctopusDeployOCIRegistryFeed(t *testing.T) {
 				Config: testOCIRegistryFeedBasic(updateData, localName),
 				Check:  testAssertOCIRegistryAttributes(updateData, prefix),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

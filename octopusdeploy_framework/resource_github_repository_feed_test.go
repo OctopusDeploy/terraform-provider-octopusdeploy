@@ -37,6 +37,12 @@ func TestGitHubRepositoryFeed(t *testing.T) {
 				),
 				Config: testGitHubRepositoryFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, feedURI, name, username, password),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

@@ -44,6 +44,12 @@ func TestAccOctopusDeployHelmFeed(t *testing.T) {
 				),
 				Config: testHelmFeedBasic(localName, feedURI, updatedName, username, password),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

@@ -37,6 +37,12 @@ func TestAccOctopusDeployGcsStorageFeed(t *testing.T) {
 				),
 				Config: testGcsStorageFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, name, project, serviceAccountKey),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

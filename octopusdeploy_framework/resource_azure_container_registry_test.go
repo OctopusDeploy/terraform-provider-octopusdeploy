@@ -61,6 +61,12 @@ func TestAccOctopusDeployAzureFeed(t *testing.T) {
 				Config: testAzureFeedWithMinimumData(withMinimumData, localName),
 				Check:  testAssertAzureFeedMinimumAttributes(withMinimumData, prefix),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

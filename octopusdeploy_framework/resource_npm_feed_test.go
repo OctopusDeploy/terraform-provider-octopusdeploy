@@ -39,6 +39,12 @@ func TestAccOctopusDeployNpmFeed(t *testing.T) {
 				),
 				Config: testNpmFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, feedURI, name, username, password),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }
