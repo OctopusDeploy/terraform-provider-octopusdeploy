@@ -56,11 +56,27 @@ install: build
 	mkdir -p $(PROFILE)/plugins/${HOSTNAME}/${NAMESPACE}/${NAME}/${VERSION}/${OS_ARCH}
 	mv ${BINARY}${EXT} $(PROFILE)/plugins/${HOSTNAME}/${NAMESPACE}/${NAME}/${VERSION}/${OS_ARCH}
 
+# Unit tests. Acceptance tests skip themselves when no Octopus instance is configured.
 .PHONY: test
 test:
-	go test -i $(TEST) || exit 1
-	echo $(TEST) | xargs -t -n4 go test $(TESTARGS) -timeout=30s -parallel=4
+	go test ./... $(TESTARGS) -timeout=10m
+
+# Acceptance tests against the long-lived local Octopus started by `make testacc-up`.
+# Select tests with TESTS, for example: make testacc TESTS='^TestAccOctopusDeployEnvironmentBasic$$'
+TESTACC_COMPOSE=docker compose -f scripts/testacc/docker-compose.yml
+OCTOTESTPORT?=18080
+TESTS?=.
 
 .PHONY: testacc
 testacc:
-	TF_ACC=1 go test $(TEST) -v $(TESTARGS) -timeout 120m
+	TF_ACC=1 TF_ACC_LOCAL=1 OCTOPUS_URL=http://localhost:$(OCTOTESTPORT) OCTOPUS_APIKEY=API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345 \
+		go test ./... -v -run '$(TESTS)' $(TESTARGS) -timeout 120m
+
+.PHONY: testacc-up
+testacc-up:
+	OCTOTESTPORT=$(OCTOTESTPORT) OCTOTESTMASTERKEY=$$(openssl rand -base64 32) $(TESTACC_COMPOSE) up -d
+	OCTOTESTPORT=$(OCTOTESTPORT) scripts/testacc/wait-for-octopus.sh
+
+.PHONY: testacc-down
+testacc-down:
+	$(TESTACC_COMPOSE) down -v

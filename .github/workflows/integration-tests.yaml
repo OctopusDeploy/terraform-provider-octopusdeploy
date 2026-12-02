@@ -20,15 +20,37 @@ jobs:
       matrix:
         parallel: [ 8 ]
         index: [ 0, 1, 2, 3, 4, 5, 6, 7 ]
+    env:
+      OCTOTESTVERSION: 2026.4.12760
+      OCTOTESTIMAGEURL: docker.packages.octopushq.com/octopusdeploy/octopusdeploy
 
     steps:
       - uses: actions/checkout@v3
+      # Started first so it boots while the steps below run.
+      - name: Start Octopus Server in the background
+        run: |
+          export OCTOTESTMASTERKEY="$(openssl rand -base64 32)"
+          nohup docker compose -f scripts/testacc/docker-compose.yml up -d > "$RUNNER_TEMP/octopus-compose.log" 2>&1 &
+        env:
+          LICENSE: ${{ secrets.OCTOPUS_SERVER_BASE64_LICENSE }}
       - name: Install Terraform
         uses: hashicorp/setup-terraform@v3
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          # The default key is shared with workflows that never compile the tests.
+          cache: false
+      - name: Restore Go build cache
+        id: go_cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-integration-tests-${{ runner.os }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-integration-tests-${{ runner.os }}-
       - uses: actions/setup-python@v4
         with:
           python-version: '3.10'
@@ -70,6 +92,14 @@ jobs:
           index: ${{ matrix.index }}
           total: ${{ matrix.parallel }}
           junit-summary: ./junit-test-summary.xml
+      - name: Save Go build cache
+        if: matrix.index == 0 && github.ref == 'refs/heads/main' && steps.go_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-integration-tests-${{ runner.os }}-${{ hashFiles('go.sum') }}
       - name: Install Dependencies
         run: go get ./...
         shell: bash
@@ -85,24 +115,27 @@ jobs:
             direct {}
           }
           EOT
-      - name: Pre-pull container images
-        run: |
-          docker pull docker.packages.octopushq.com/octopusdeploy/octopusdeploy:2026.4.12760
-          docker pull mcr.microsoft.com/mssql/server:2019-latest
+      - name: Wait for Octopus Server
+        run: scripts/testacc/wait-for-octopus.sh
       - name: Test
         run: |
           GOBIN=$PWD/bin go install gotest.tools/gotestsum@latest
-          ./bin/gotestsum --junitfile node-summary.xml --format standard-verbose -- -run "${{ steps.test_split.outputs.run }}" -timeout 45m -parallel 3 ./... -createSharedContainer=true
+          ./bin/gotestsum --junitfile node-summary.xml --format standard-verbose -- -run "${{ steps.test_split.outputs.run }}" -timeout 45m -parallel 3 -p 1 ./...
         shell: bash
         env:
-          LICENSE: ${{ secrets.OCTOPUS_SERVER_BASE64_LICENSE }}
+          TF_ACC: 1
+          TF_ACC_LOCAL: 1
+          OCTOPUS_URL: http://localhost:18080
+          OCTOPUS_APIKEY: API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345
           GIT_USERNAME: x-access-token
-          OCTODISABLEOCTOCONTAINERLOGGING: true
           OCTOTESTSKIPINIT: true
           GOMAXPROCS: 3
-          OCTOTESTVERSION: 2026.4.12760
-          OCTOTESTIMAGEURL: docker.packages.octopushq.com/octopusdeploy/octopusdeploy
           OCTOTESTRETRYCOUNT: 0
+      - name: Octopus Server logs
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/octopus-compose.log"
+          docker compose -f scripts/testacc/docker-compose.yml logs --tail 500 octopus
       - name: Upload test artifacts
         if: always()
         uses: actions/upload-artifact@v4

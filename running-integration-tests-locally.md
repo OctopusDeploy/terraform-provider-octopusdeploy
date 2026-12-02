@@ -9,6 +9,15 @@ At this moment you can run tests in two ways:
 > For such tests make sure that `terraform` command is recognisable.  
 > We are planning to remove these and replace with tests which rely on terraform built-in testing framework
 
+## Long-lived local Octopus
+
+```bash
+export LICENSE=<octopus-deploy-server-license-base-64-string>
+make testacc-up                     # start once
+make testacc TESTS='^TestName$'     # rerun as often as you like
+make testacc-down                   # stop and delete all data
+```
+
 ## Separately running Octopus Deploy instance (BYO)
 
 Run instance of Octopus Deploy before executing tests.

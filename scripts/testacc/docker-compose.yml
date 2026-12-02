@@ -1,0 +1,45 @@
+# Octopus Server for acceptance tests (TF_ACC_LOCAL), used by `make testacc-up` and CI.
+# Keep the environment in step with TestMain in octopusdeploy_framework/testing_container_test.go.
+
+name: terraform-provider-octopusdeploy-testacc
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "Password01!"
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-U", "sa", "-P", "Password01!", "-Q", "select 1"]
+      interval: 5s
+      retries: 30
+
+  octopus:
+    image: ${OCTOTESTIMAGEURL:-docker.packages.octopushq.com/octopusdeploy/octopusdeploy}:${OCTOTESTVERSION:-2026.4.12760}
+    platform: linux/amd64
+    # Sets the server up in one process, about 3x faster than the default install.sh. It ignores
+    # DISABLE_RATE_LIMITING, so wait-for-octopus.sh disables rate limiting instead.
+    entrypoint: ["/Octopus/Octopus.Server", "container-bootstrap", "--instance", "OctopusServer"]
+    working_dir: /Octopus
+    depends_on:
+      mssql:
+        condition: service_healthy
+    ports:
+      - "${OCTOTESTPORT:-18080}:8080"
+    environment:
+      ACCEPT_EULA: "Y"
+      DB_CONNECTION_STRING: "Server=mssql,1433;Database=OctopusDeploy;User=sa;Password=Password01!"
+      ADMIN_API_KEY: "API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345"
+      ADMIN_USERNAME: "admin"
+      ADMIN_PASSWORD: "Password01!"
+      OCTOPUS_SERVER_BASE64_LICENSE: "${LICENSE:?Set LICENSE to a base64 encoded Octopus license}"
+      ENABLE_USAGE: "N"
+      # Both speed up first start. The key is generated per run by `make testacc-up` and CI.
+      MASTER_KEY: "${OCTOTESTMASTERKEY:-}"
+      DB_FASTINIT: "Y"
+      OCTOPUS__FeatureToggles__DeploymentFreezeByTenantFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__ExternalOidcFeedsFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__OidcClaimConditionsFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__RateLimitingV2FeatureToggle: "true"
+      OCTOPUS__FeatureToggles__WebhookTriggersFeatureToggle: "true"
