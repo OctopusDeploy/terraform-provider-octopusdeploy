@@ -91,6 +91,7 @@ func (p *octopusDeployFrameworkProvider) DataSources(ctx context.Context) []func
 		NewTenantProjectDataSource,
 		NewUsersDataSource,
 		NewServiceAccountOIDCIdentityDataSource,
+		NewAccountsDataSource,
 		NewWorkersDataSource,
 		NewKubernetesAgentWorkersDataSource,
 		NewDeploymentFreezeDataSource,
