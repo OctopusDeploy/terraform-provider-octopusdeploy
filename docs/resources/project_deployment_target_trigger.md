@@ -38,7 +38,7 @@ resource "octopusdeploy_project_deployment_target_trigger" "example" {
 
 ### Read-Only
 
-- `id` (String) The ID of this resource.
+- `id` (String) The unique ID for this resource.
 
 ## Import
 
