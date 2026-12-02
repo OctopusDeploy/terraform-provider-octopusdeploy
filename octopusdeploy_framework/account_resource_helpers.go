@@ -43,6 +43,14 @@ func nullIfEmptyString(value types.String) types.String {
 	return value
 }
 
+func nullIfEmptyList(value types.List) types.List {
+	if !value.IsNull() && !value.IsUnknown() && len(value.Elements()) == 0 {
+		return types.ListNull(types.StringType)
+	}
+
+	return value
+}
+
 // flattenAccountOptionalString keeps an optional attribute null when the API returns an empty value and the current
 // value is null.
 func flattenAccountOptionalString(value string, current types.String) types.String {

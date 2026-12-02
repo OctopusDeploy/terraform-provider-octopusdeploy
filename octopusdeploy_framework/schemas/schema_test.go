@@ -41,6 +41,7 @@ var testableSchemas = []EntitySchema{
 	GcpAccountSchema{},
 	SSHKeyAccountSchema{},
 	AzureServicePrincipalAccountSchema{},
+	AzureOpenIDConnectAccountSchema{},
 }
 
 func TestDatasourceSchemaDefinitionIsUsingCorrectTypes(t *testing.T) {

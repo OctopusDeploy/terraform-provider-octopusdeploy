@@ -149,6 +149,27 @@ func getAccountResourceManagerEndpointResourceSchema() schema.Attribute {
 	}
 }
 
+const (
+	AccountSubjectKeysDescriptionExecution   = "Keys to include in a deployment or runbook. Valid options are `space`, `environment`, `project`, `tenant`, `runbook`, `account`, `type`"
+	AccountSubjectKeysDescriptionHealth      = "Keys to include in a health check. Valid options are `space`, `account`, `target`, `type`"
+	AccountSubjectKeysDescriptionAccountTest = "Keys to include in an account test. Valid options are: `space`, `account`, `type`"
+)
+
+func getAccountSubjectKeysResourceSchema(description string) schema.Attribute {
+	return schema.ListAttribute{
+		Description: description,
+		ElementType: types.StringType,
+		Optional:    true,
+	}
+}
+
+func getAccountOidcAudienceResourceSchema() schema.Attribute {
+	return schema.StringAttribute{
+		Description: "Federated credentials audience, this value is used to establish a connection between external workload identities and Microsoft Entra ID.",
+		Optional:    true,
+	}
+}
+
 // accountUUIDValidator accepts the same canonical form as the SDK's validation.IsUUID.
 func accountUUIDValidator() validator.String {
 	return stringvalidator.RegexMatches(

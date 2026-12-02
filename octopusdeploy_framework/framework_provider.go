@@ -117,6 +117,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewGcpAccountResource,
 		NewSSHKeyAccountResource,
 		NewAzureServicePrincipalAccountResource,
+		NewAzureOpenIDConnectAccountResource,
 		NewLifecycleResource,
 		NewEnvironmentResource,
 		NewParentEnvironmentResource,
