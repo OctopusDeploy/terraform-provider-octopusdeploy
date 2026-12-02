@@ -470,3 +470,62 @@ func testAccTeamValidateProperties(expectedName string, expectedDescription stri
 		return nil
 	}
 }
+
+// Regression test for #319: users = [] must remove every member and leave a clean plan.
+func TestAccOctopusDeployTeamUsersCanBeEmptied(t *testing.T) {
+	teamName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_team.team"
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccTeamCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccTeamWithUsers(teamName, userName, "[octopusdeploy_user.member.id]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "users.#", "1"),
+					testAccCheckTeamMemberCount(prefix, 1),
+				),
+			},
+			{
+				Config: testAccTeamWithUsers(teamName, userName, "[]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "users.#", "0"),
+					testAccCheckTeamMemberCount(prefix, 0),
+				),
+			},
+		},
+	})
+}
+
+func testAccTeamWithUsers(teamName, userName, users string) string {
+	return fmt.Sprintf(`
+	resource "octopusdeploy_user" "member" {
+		display_name  = "%[2]s"
+		email_address = "%[2]s@example.com"
+		is_active     = true
+		is_service    = false
+		password      = "Password01!Password01!"
+		username      = "%[2]s"
+	}
+
+	resource "octopusdeploy_team" "team" {
+		name  = "%[1]s"
+		users = %[3]s
+	}`, teamName, userName, users)
+}
+
+func testAccCheckTeamMemberCount(prefix string, expected int) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		team, err := octoClient.Teams.GetByID(s.RootModule().Resources[prefix].Primary.ID)
+		if err != nil {
+			return err
+		}
+		if len(team.MemberUserIDs) != expected {
+			return fmt.Errorf("expected %d team members on the server, got %d", expected, len(team.MemberUserIDs))
+		}
+		return nil
+	}
+}

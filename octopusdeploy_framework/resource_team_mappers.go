@@ -41,6 +41,9 @@ func mapTeamStateToResource(ctx context.Context, model schemas.TeamModel) *teams
 	team.Description = model.Description.ValueString()
 	team.SpaceID = model.SpaceID.ValueString()
 	team.MemberUserIDs = expandStringSet(model.Users)
+	if isKnownEmptySet(model.Users) {
+		team.MemberUserIDs = []string{}
+	}
 
 	if !model.ExternalSecurityGroup.IsNull() && !model.ExternalSecurityGroup.IsUnknown() {
 		team.ExternalSecurityGroups = mapExternalSecurityGroupsStateToResource(ctx, model.ExternalSecurityGroup)
@@ -75,6 +78,8 @@ func mapTeamResourceToState(ctx context.Context, team *teams.Team, model schemas
 
 	if len(team.MemberUserIDs) > 0 {
 		model.Users = flattenStringSet(team.MemberUserIDs, model.Users)
+	} else if isKnownEmptySet(model.Users) {
+		model.Users = types.SetValueMust(types.StringType, []attr.Value{})
 	} else {
 		model.Users = types.SetNull(types.StringType)
 	}
@@ -307,4 +312,9 @@ func filterRemovableUserRoles(previousUserRolesState types.Set, serverUserRoles 
 	}
 
 	return removableUserRoles
+}
+
+// isKnownEmptySet reports whether the set was explicitly configured as empty, as opposed to null or unknown.
+func isKnownEmptySet(set types.Set) bool {
+	return !set.IsNull() && !set.IsUnknown() && len(set.Elements()) == 0
 }
