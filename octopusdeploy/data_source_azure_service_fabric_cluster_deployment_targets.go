@@ -45,7 +45,7 @@ func dataSourceAzureServiceFabricClusterDeploymentTargetsRead(ctx context.Contex
 
 	flattenedAzureServiceFabricClusterDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedAzureServiceFabricClusterDeploymentTargets = append(flattenedAzureServiceFabricClusterDeploymentTargets, flattenAzureServiceFabricClusterDeploymentTarget(deploymentTarget))
+		flattenedAzureServiceFabricClusterDeploymentTargets = append(flattenedAzureServiceFabricClusterDeploymentTargets, keepDataSchemaKeys(flattenAzureServiceFabricClusterDeploymentTarget(deploymentTarget), getAzureServiceFabricClusterDeploymentTargetDataSchema(), "azure_service_fabric_cluster_deployment_targets"))
 	}
 
 	d.Set("azure_service_fabric_cluster_deployment_targets", flattenedAzureServiceFabricClusterDeploymentTargets)

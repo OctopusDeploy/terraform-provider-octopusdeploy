@@ -195,3 +195,82 @@ func TestAccDataSourceDeploymentTargets(t *testing.T) {
 		}},
 	})
 }
+
+func TestAccDataSourceTentacleAndOfflineDeploymentTargets(t *testing.T) {
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	listening := "octopusdeploy_listening_tentacle_deployment_target.listening"
+	polling := "octopusdeploy_polling_tentacle_deployment_target.polling"
+	offline := "octopusdeploy_offline_package_drop_deployment_target.offline"
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+				resource "octopusdeploy_environment" "environment" {
+					name = "environment %[1]s"
+				}
+
+				resource "octopusdeploy_listening_tentacle_deployment_target" "listening" {
+					name         = "listening %[1]s"
+					tentacle_url = "https://listening.example.com:10933/"
+					thumbprint   = "8A7E6157A34158EDA1B5127CB027B2A267760A4F"
+					environments = [octopusdeploy_environment.environment.id]
+					roles        = ["listening-role"]
+				}
+
+				resource "octopusdeploy_polling_tentacle_deployment_target" "polling" {
+					name         = "polling %[1]s"
+					tentacle_url = "poll://abcdefghijklmnopqrst/"
+					thumbprint   = "9B7E6157A34158EDA1B5127CB027B2A267760A4F"
+					environments = [octopusdeploy_environment.environment.id]
+					roles        = ["polling-role"]
+				}
+
+				resource "octopusdeploy_offline_package_drop_deployment_target" "offline" {
+					name                   = "offline %[1]s"
+					environments           = [octopusdeploy_environment.environment.id]
+					roles                  = ["offline-role"]
+					applications_directory = "C:\\Applications"
+					working_directory      = "C:\\Octopus"
+
+					sensitive_variables_encryption_password = "Password01!"
+
+					destination {
+						destination_type = "FileSystem"
+						drop_folder_path = "C:\\Drop"
+					}
+				}
+
+				data "octopusdeploy_listening_tentacle_deployment_targets" "found" {
+					partial_name = octopusdeploy_listening_tentacle_deployment_target.listening.name
+					depends_on   = [octopusdeploy_listening_tentacle_deployment_target.listening]
+				}
+
+				data "octopusdeploy_polling_tentacle_deployment_targets" "found" {
+					partial_name = octopusdeploy_polling_tentacle_deployment_target.polling.name
+					depends_on   = [octopusdeploy_polling_tentacle_deployment_target.polling]
+				}
+
+				data "octopusdeploy_offline_package_drop_deployment_targets" "found" {
+					partial_name = octopusdeploy_offline_package_drop_deployment_target.offline.name
+					depends_on   = [octopusdeploy_offline_package_drop_deployment_target.offline]
+				}
+
+				data "octopusdeploy_machine" "listening" {
+					name       = octopusdeploy_listening_tentacle_deployment_target.listening.name
+					depends_on = [octopusdeploy_listening_tentacle_deployment_target.listening]
+				}`, name),
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr("data.octopusdeploy_listening_tentacle_deployment_targets.found", "listening_tentacle_deployment_targets.#", "1"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_listening_tentacle_deployment_targets.found", "listening_tentacle_deployment_targets.0.id", listening, "id"),
+				resource.TestCheckResourceAttr("data.octopusdeploy_polling_tentacle_deployment_targets.found", "polling_tentacle_deployment_targets.#", "1"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_polling_tentacle_deployment_targets.found", "polling_tentacle_deployment_targets.0.id", polling, "id"),
+				resource.TestCheckResourceAttr("data.octopusdeploy_offline_package_drop_deployment_targets.found", "offline_package_drop_deployment_targets.#", "1"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_offline_package_drop_deployment_targets.found", "offline_package_drop_deployment_targets.0.id", offline, "id"),
+				resource.TestCheckResourceAttrPair("data.octopusdeploy_machine.listening", "id", listening, "id"),
+				resource.TestCheckResourceAttr("data.octopusdeploy_machine.listening", "endpoint_thumbprint", "8A7E6157A34158EDA1B5127CB027B2A267760A4F"),
+			),
+		}},
+	})
+}

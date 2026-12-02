@@ -45,7 +45,7 @@ func dataSourceCloudRegionDeploymentTargetsRead(ctx context.Context, d *schema.R
 
 	flattenedCloudRegionDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedCloudRegionDeploymentTargets = append(flattenedCloudRegionDeploymentTargets, flattenCloudRegionDeploymentTarget(deploymentTarget))
+		flattenedCloudRegionDeploymentTargets = append(flattenedCloudRegionDeploymentTargets, keepDataSchemaKeys(flattenCloudRegionDeploymentTarget(deploymentTarget), getCloudRegionDeploymentTargetDataSchema(), "cloud_region_deployment_targets"))
 	}
 
 	d.Set("cloud_region_deployment_targets", flattenedCloudRegionDeploymentTargets)
