@@ -48,6 +48,7 @@ resource "octopusdeploy_tag" "tag" {
 
 // testAccountMigration applies config with release 1.22.1 and expects an empty plan with this build. It then checks
 // rollback: this build renames the account so it writes the state, and 1.22.1 must see no change on that config.
+// Last, this build must see no change on the state 1.22.1 wrote.
 func testAccountMigration(t *testing.T, resourceType string, config func(accountName string) string) {
 	runAccountMigration(t, resourceType, config, func() {}, func() {}, nil)
 }
@@ -110,6 +111,14 @@ func runAccountMigration(t *testing.T, resourceType string, config func(accountN
 			ConfigPlanChecks:  expectEmptyPlan,
 		})
 	}
+
+	// Upgrade again after 1.22.1 wrote the state.
+	steps = append(steps, resource.TestStep{
+		PreConfig:                frameworkPreConfig,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Config:                   config(renamed),
+		ConfigPlanChecks:         expectEmptyPlan,
+	})
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testAccountsDestroyed(resourceType),

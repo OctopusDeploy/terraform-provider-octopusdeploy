@@ -8,6 +8,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas/planmodifiers"
 )
 
 type AwsOpenIDConnectAccountSchema struct{}
@@ -39,9 +41,11 @@ func (a AwsOpenIDConnectAccountSchema) GetResourceSchema() resourceSchema.Schema
 		Attributes: map[string]resourceSchema.Attribute{
 			"account_test_subject_keys": getAccountSubjectKeysResourceSchema(AccountSubjectKeysDescriptionAccountTest),
 			"custom_claims": resourceSchema.MapAttribute{
-				Description: "Additional custom claims.",
-				ElementType: types.StringType,
-				Optional:    true,
+				Description:   "Additional custom claims.",
+				ElementType:   types.StringType,
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Map{planmodifiers.NullOrEmptyMap()},
 			},
 			"description":            getAccountDescriptionResourceSchema("A user-friendly description of this AWS OIDC account."),
 			"environments":           getAccountEnvironmentsResourceSchema(),
