@@ -197,3 +197,71 @@ func testAccAWSOpenIDConnectAccountImportStateIdFunc(resourceName string) resour
 		return rs.Primary.ID, nil
 	}
 }
+
+// Covers every attribute, since the migration test for this resource cannot run against release 1.22.1. Moved from
+// the SDK test, which checked session_duration and custom claims holding JSON.
+func TestAccOctopusDeployAWSOpenIDConnectAccountAllAttributes(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_aws_openid_connect_account." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+
+	config := func(customClaims string) string {
+		return accountMigrationScopeConfig(space.ID, name) + fmt.Sprintf(`
+resource "octopusdeploy_aws_openid_connect_account" "%s" {
+  name                              = "%s"
+  description                       = "AWS OIDC account with every attribute"
+  space_id                          = "%s"
+  role_arn                          = "arn:aws:iam::123456789012:role/test-role"
+  region                            = "ap-southeast-2"
+  session_duration                  = 3600
+  execution_subject_keys            = ["space"]
+  health_subject_keys               = ["target"]
+  account_test_subject_keys         = ["type"]
+  custom_claims                     = %s
+  environments                      = [octopusdeploy_environment.env1.id, octopusdeploy_environment.env2.id]
+  tenanted_deployment_participation = "TenantedOrUntenanted"
+  tenants                           = [octopusdeploy_tenant.tenant.id]
+  tenant_tags                       = ["${octopusdeploy_tag_set.tag_set.name}/${octopusdeploy_tag.tag.name}"]
+}`, localName, name, space.ID, customClaims)
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAWSOpenIDConnectAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`{ claim1 = "value1" }`),
+				Check: resource.ComposeTestCheckFunc(
+					testAccAWSOpenIDConnectAccountExists(prefix),
+					resource.TestCheckResourceAttr(prefix, "region", "ap-southeast-2"),
+					resource.TestCheckResourceAttr(prefix, "session_duration", "3600"),
+					resource.TestCheckResourceAttr(prefix, "tenanted_deployment_participation", string(core.TenantedDeploymentModeTenantedOrUntenanted)),
+					resource.TestCheckResourceAttr(prefix, "environments.#", "2"),
+					resource.TestCheckResourceAttr(prefix, "tenants.#", "1"),
+					resource.TestCheckResourceAttr(prefix, "tenant_tags.0", name+"-tags/tag"),
+					resource.TestCheckResourceAttr(prefix, "custom_claims.%", "1"),
+					resource.TestCheckResourceAttr(prefix, "custom_claims.claim1", "value1"),
+				),
+			},
+			{
+				Config: config(`{
+    claim1 = "value1"
+    claim2 = "{\"nestedClaim1\":\"value2\",\"nestedClaim2\":\"value3\"}"
+    claim3 = "[\"value4\",\"value5\",\"value6\"]"
+  }`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "custom_claims.claim1", "value1"),
+					resource.TestCheckResourceAttr(prefix, "custom_claims.claim2", "{\"nestedClaim1\":\"value2\",\"nestedClaim2\":\"value3\"}"),
+					resource.TestCheckResourceAttr(prefix, "custom_claims.claim3", "[\"value4\",\"value5\",\"value6\"]"),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}

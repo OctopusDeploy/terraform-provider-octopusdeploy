@@ -51,6 +51,14 @@ func nullIfEmptyList(value types.List) types.List {
 	return value
 }
 
+func nullIfEmptyMap(value types.Map) types.Map {
+	if !value.IsNull() && !value.IsUnknown() && len(value.Elements()) == 0 {
+		return types.MapNull(types.StringType)
+	}
+
+	return value
+}
+
 // flattenAccountOptionalString keeps an optional attribute null when the API returns an empty value and the current
 // value is null.
 func flattenAccountOptionalString(value string, current types.String) types.String {
@@ -89,4 +97,23 @@ func flattenAccountStringList(values []string, current types.List) types.List {
 	}
 
 	return types.ListValueMust(types.StringType, elements)
+}
+
+// flattenAccountStringMap returns the API's map, keeping a configured empty map as empty and anything else that is
+// empty as null.
+func flattenAccountStringMap(values map[string]string, current types.Map) types.Map {
+	if len(values) == 0 {
+		if !current.IsNull() && !current.IsUnknown() && len(current.Elements()) == 0 {
+			return current
+		}
+
+		return types.MapNull(types.StringType)
+	}
+
+	elements := make(map[string]attr.Value, len(values))
+	for k, v := range values {
+		elements[k] = types.StringValue(v)
+	}
+
+	return types.MapValueMust(types.StringType, elements)
 }
