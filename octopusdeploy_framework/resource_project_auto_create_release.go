@@ -224,6 +224,9 @@ func (r *projectAutoCreateReleaseResource) Update(ctx context.Context, req resou
 		return
 	}
 
+	// The plan has no ID when anything changes, as it has no plan modifier.
+	data.ID = types.StringValue(fmt.Sprintf("%s-auto-create-release", projectID))
+
 	// Re-read the project to get computed values
 	updatedProject, err := projects.GetByID(r.Client, spaceID, projectID)
 	if err != nil {

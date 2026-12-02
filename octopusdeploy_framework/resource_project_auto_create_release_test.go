@@ -37,6 +37,16 @@ func TestAccOctopusDeployProjectAutoCreateRelease(t *testing.T) {
 				),
 			},
 			{
+				// Moves to another channel and package, and sets the step ID explicitly.
+				Config: testAccProjectAutoCreateReleaseConfig(space, localName, "second", "AppTwo", true),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "channel_id", "octopusdeploy_channel.second_"+localName, "id"),
+					resource.TestCheckResourceAttrPair(prefix, "release_creation_package_step_id", step, "action_id"),
+					resource.TestCheckResourceAttr(prefix, "release_creation_package.0.package_reference", "AppTwo"),
+					testAccProjectAutoCreateReleaseMatchesServer(space, prefix, project, "AppTwo"),
+				),
+			},
+			{
 				ResourceName:      prefix,
 				ImportState:       true,
 				ImportStateVerify: true,
@@ -45,7 +55,15 @@ func TestAccOctopusDeployProjectAutoCreateRelease(t *testing.T) {
 				},
 			},
 			{
-				Config:      testAccProjectAutoCreateReleaseConfig(space, localName, "first", "Missing", false),
+				// Leaving out the step ID keeps the one found from the deployment action.
+				Config: testAccProjectAutoCreateReleaseConfig(space, localName, "second", "AppTwo", false),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "release_creation_package_step_id", step, "action_id"),
+					testAccProjectAutoCreateReleaseMatchesServer(space, prefix, project, "AppTwo"),
+				),
+			},
+			{
+				Config:      testAccProjectAutoCreateReleaseConfig(space, localName, "second", "Missing", false),
 				ExpectError: regexp.MustCompile(`package reference 'Missing' not found in deployment action 'Deploy package'`),
 			},
 		},
