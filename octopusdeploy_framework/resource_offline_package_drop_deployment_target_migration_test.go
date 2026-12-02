@@ -9,54 +9,34 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
-// One target configures destination, the other leaves it out, for which 1.22.1 stored the server's default
-// destination.
-func TestOfflinePackageDropDeploymentTargetResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	useRegistryProviders(t)
-
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := deploymentTargetMigrationDependencies(name) + fmt.Sprintf(`
-		resource "octopusdeploy_offline_package_drop_deployment_target" "target" {
-			name                   = "offline %[1]s"
-			applications_directory = "C:\\Applications"
-			working_directory      = "C:\\Octopus"
-
+// The server requires the encryption password.
+func testOfflinePackageDropDeploymentTargetMigration(t *testing.T, attributes string) {
+	testDeploymentTargetMigration(t, "octopusdeploy_offline_package_drop_deployment_target", deploymentTargetMigrationDependencies, `
+			applications_directory                  = "C:\\Applications"
+			working_directory                       = "C:\\Octopus"
 			sensitive_variables_encryption_password = "Password01!"
+	`+attributes)
+}
 
+func TestOfflinePackageDropDeploymentTargetResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testOfflinePackageDropDeploymentTargetMigration(t, `
 			destination {
 				destination_type = "FileSystem"
 				drop_folder_path = "C:\\Drop"
 			}
-			%[2]s
-		}
+	`+deploymentTargetMigrationSharedAttributes)
+}
 
-		resource "octopusdeploy_offline_package_drop_deployment_target" "default_destination" {
-			name                   = "offline default %[1]s"
-			environments           = [octopusdeploy_environment.target.id]
-			roles                  = ["migration-role-a"]
-			applications_directory = "C:\\Applications"
-			working_directory      = "C:\\Octopus"
+// The destination is left out, for which 1.22.1 stored the server's default destination.
+func TestOfflinePackageDropDeploymentTargetResourceMinimal_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testOfflinePackageDropDeploymentTargetMigration(t, `
+			environments = [octopusdeploy_environment.target.id]
+			roles        = ["migration-role"]
+	`)
+}
 
-			sensitive_variables_encryption_password = "Password01!"
-		}`, name, deploymentTargetMigrationSharedAttributes)
-
-	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { TestAccPreCheck(t) },
-		CheckDestroy: testAccDeploymentTargetsDestroyed("octopusdeploy_offline_package_drop_deployment_target"),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
-				},
-			},
-		},
-	})
+func TestOfflinePackageDropDeploymentTargetResourceZeroValues_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testOfflinePackageDropDeploymentTargetMigration(t, deploymentTargetMigrationZeroAttributes)
 }
 
 func TestOfflinePackageDropDeploymentTargetsDataSource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {

@@ -17,7 +17,6 @@ type kubernetesClusterDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &kubernetesClusterDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &kubernetesClusterDeploymentTargetResource{}
 var _ resource.ResourceWithConfigValidators = &kubernetesClusterDeploymentTargetResource{}
 
 func NewKubernetesClusterDeploymentTargetResource() resource.Resource {
@@ -38,12 +37,6 @@ func (r *kubernetesClusterDeploymentTargetResource) Configure(_ context.Context,
 
 func (r *kubernetesClusterDeploymentTargetResource) ConfigValidators(_ context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{schemas.KubernetesClusterAuthenticationValidator{}}
-}
-
-func (r *kubernetesClusterDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.KubernetesClusterDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkKubernetesClusterDeploymentTargetBlock),
-	}
 }
 
 func (r *kubernetesClusterDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -67,6 +60,7 @@ func (r *kubernetesClusterDeploymentTargetResource) Create(ctx context.Context, 
 	}
 
 	util.Created(ctx, kubernetesClusterDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -79,6 +73,11 @@ func (r *kubernetesClusterDeploymentTargetResource) Read(ctx context.Context, re
 
 	util.Reading(ctx, kubernetesClusterDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), kubernetesClusterDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -90,6 +89,7 @@ func (r *kubernetesClusterDeploymentTargetResource) Read(ctx context.Context, re
 	}
 
 	util.Read(ctx, kubernetesClusterDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -118,6 +118,7 @@ func (r *kubernetesClusterDeploymentTargetResource) Update(ctx context.Context, 
 	}
 
 	util.Updated(ctx, kubernetesClusterDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

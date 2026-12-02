@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -31,6 +30,11 @@ type AzureCloudServiceDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *AzureCloudServiceDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+}
+
 type AzureCloudServiceDeploymentTargetsDataSourceModel struct {
 	AzureCloudServiceDeploymentTargets types.List `tfsdk:"azure_cloud_service_deployment_targets"`
 
@@ -41,11 +45,11 @@ func (s AzureCloudServiceDeploymentTargetSchema) GetResourceSchema() resourceSch
 	attributes := GetDeploymentTargetResourceAttributes()
 	attributes["account_id"] = resourceSchema.StringAttribute{Required: true}
 	attributes["cloud_service_name"] = resourceSchema.StringAttribute{Required: true}
-	attributes["default_worker_pool_id"] = resourceSchema.StringAttribute{Optional: true}
-	attributes["slot"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["default_worker_pool_id"] = optionalZeroString()
+	attributes["slot"] = optionalZeroString()
 	attributes["storage_account_name"] = resourceSchema.StringAttribute{Required: true}
-	attributes["swap_if_possible"] = resourceSchema.BoolAttribute{Optional: true}
-	attributes["use_current_instance_count"] = resourceSchema.BoolAttribute{Optional: true}
+	attributes["swap_if_possible"] = optionalZeroBool()
+	attributes["use_current_instance_count"] = optionalZeroBool()
 
 	return resourceSchema.Schema{
 		Description: "This resource manages Azure cloud service deployment targets in Octopus Deploy.",
@@ -53,7 +57,6 @@ func (s AzureCloudServiceDeploymentTargetSchema) GetResourceSchema() resourceSch
 		Blocks: map[string]resourceSchema.Block{
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -96,12 +99,12 @@ func FlattenAzureCloudServiceDeploymentTarget(ctx context.Context, model *AzureC
 	FlattenDeploymentTarget(&model.DeploymentTargetModel, deploymentTarget, refresh)
 	model.AccountID = ValueAfterApply(refresh, model.AccountID, types.StringValue(endpoint.AccountID))
 	model.CloudServiceName = ValueAfterApply(refresh, model.CloudServiceName, types.StringValue(endpoint.CloudServiceName))
-	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, util.StringKeepingNull(model.DefaultWorkerPoolID, endpoint.DefaultWorkerPoolID))
+	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, types.StringValue(endpoint.DefaultWorkerPoolID))
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
-	model.Slot = ValueAfterApply(refresh, model.Slot, util.StringKeepingNull(model.Slot, endpoint.Slot))
+	model.Slot = ValueAfterApply(refresh, model.Slot, types.StringValue(endpoint.Slot))
 	model.StorageAccountName = ValueAfterApply(refresh, model.StorageAccountName, types.StringValue(endpoint.StorageAccountName))
-	model.SwapIfPossible = ValueAfterApply(refresh, model.SwapIfPossible, util.BoolKeepingNull(model.SwapIfPossible, endpoint.SwapIfPossible))
-	model.UseCurrentInstanceCount = ValueAfterApply(refresh, model.UseCurrentInstanceCount, util.BoolKeepingNull(model.UseCurrentInstanceCount, endpoint.UseCurrentInstanceCount))
+	model.SwapIfPossible = ValueAfterApply(refresh, model.SwapIfPossible, types.BoolValue(endpoint.SwapIfPossible))
+	model.UseCurrentInstanceCount = ValueAfterApply(refresh, model.UseCurrentInstanceCount, types.BoolValue(endpoint.UseCurrentInstanceCount))
 	return diags
 }
 

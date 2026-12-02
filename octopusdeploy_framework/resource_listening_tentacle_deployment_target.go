@@ -17,7 +17,6 @@ type listeningTentacleDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &listeningTentacleDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &listeningTentacleDeploymentTargetResource{}
 
 func NewListeningTentacleDeploymentTargetResource() resource.Resource {
 	return &listeningTentacleDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *listeningTentacleDeploymentTargetResource) Schema(_ context.Context, _ 
 
 func (r *listeningTentacleDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *listeningTentacleDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.ListeningTentacleDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkDeploymentTargetOutputBlock),
-	}
 }
 
 func (r *listeningTentacleDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *listeningTentacleDeploymentTargetResource) Create(ctx context.Context, 
 	}
 
 	util.Created(ctx, listeningTentacleDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *listeningTentacleDeploymentTargetResource) Read(ctx context.Context, re
 
 	util.Reading(ctx, listeningTentacleDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), listeningTentacleDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *listeningTentacleDeploymentTargetResource) Read(ctx context.Context, re
 	}
 
 	util.Read(ctx, listeningTentacleDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *listeningTentacleDeploymentTargetResource) Update(ctx context.Context, 
 	}
 
 	util.Updated(ctx, listeningTentacleDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

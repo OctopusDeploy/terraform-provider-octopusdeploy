@@ -12,9 +12,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -24,14 +27,33 @@ import (
 // ports octopusdeploy/schema_deployment_target.go. A target type embeds DeploymentTargetModel in its model, starts its
 // schema from GetDeploymentTargetResourceAttributes and adds its own endpoint attributes.
 
-// DeploymentTargetSchemaVersion is the schema version of the Framework deployment target resources. Version 0 is the
-// state the SDK wrote, which they upgrade with util.SdkStateUpgrader.
-const DeploymentTargetSchemaVersion = 1
+// The SDK filled the endpoint and tentacle_version_details blocks in from the API, which a Framework block cannot do:
+// they are kept only as configured now. Read empties them the first time it sees state written by the SDK (see
+// util.IsSdkWrittenState), with these functions.
 
-// DropSdkDeploymentTargetOutputBlock is the dropBlock rule of util.SdkStateUpgrader for blocks the SDK always filled in
-// from the API and that are kept only as configured now: endpoint and tentacle_version_details.
-func DropSdkDeploymentTargetOutputBlock(blockName string, _ []any) bool {
-	return blockName == "endpoint" || blockName == "tentacle_version_details"
+// DropSdkEndpoint empties an endpoint block read from SDK state.
+func DropSdkEndpoint() types.List {
+	return types.ListNull(GetDeploymentTargetEndpointListType().ElemType)
+}
+
+// DropSdkTentacleVersionDetails empties a tentacle_version_details block read from SDK state.
+func DropSdkTentacleVersionDetails() types.List {
+	return types.ListNull(GetTentacleVersionDetailsListType().ElemType)
+}
+
+// The SDK stored "", false or 0 for an optional attribute left out of the configuration. These attributes default to
+// that zero value, so state matches the SDK's and removing a value from the configuration resets it, as the SDK did.
+
+func optionalZeroString() resourceSchema.StringAttribute {
+	return resourceSchema.StringAttribute{Computed: true, Default: stringdefault.StaticString(""), Optional: true}
+}
+
+func optionalZeroBool() resourceSchema.BoolAttribute {
+	return resourceSchema.BoolAttribute{Computed: true, Default: booldefault.StaticBool(false), Optional: true}
+}
+
+func optionalZeroInt64() resourceSchema.Int64Attribute {
+	return resourceSchema.Int64Attribute{Computed: true, Default: int64default.StaticInt64(0), Optional: true}
 }
 
 // DeploymentTargetModel holds the attributes every deployment target resource has.

@@ -17,7 +17,6 @@ type azureCloudServiceDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &azureCloudServiceDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &azureCloudServiceDeploymentTargetResource{}
 
 func NewAzureCloudServiceDeploymentTargetResource() resource.Resource {
 	return &azureCloudServiceDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *azureCloudServiceDeploymentTargetResource) Schema(_ context.Context, _ 
 
 func (r *azureCloudServiceDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *azureCloudServiceDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.AzureCloudServiceDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkDeploymentTargetOutputBlock),
-	}
 }
 
 func (r *azureCloudServiceDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *azureCloudServiceDeploymentTargetResource) Create(ctx context.Context, 
 	}
 
 	util.Created(ctx, azureCloudServiceDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *azureCloudServiceDeploymentTargetResource) Read(ctx context.Context, re
 
 	util.Reading(ctx, azureCloudServiceDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), azureCloudServiceDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *azureCloudServiceDeploymentTargetResource) Read(ctx context.Context, re
 	}
 
 	util.Read(ctx, azureCloudServiceDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *azureCloudServiceDeploymentTargetResource) Update(ctx context.Context, 
 	}
 
 	util.Updated(ctx, azureCloudServiceDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

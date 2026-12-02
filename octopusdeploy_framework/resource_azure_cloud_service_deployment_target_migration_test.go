@@ -9,73 +9,48 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
-func TestAzureCloudServiceDeploymentTargetResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	useRegistryProviders(t)
-
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := deploymentTargetMigrationDependencies(name) + fmt.Sprintf(`
+func azureCloudServiceTargetMigrationDependencies(name string) string {
+	return deploymentTargetMigrationDependencies(name) + fmt.Sprintf(`
 		resource "octopusdeploy_azure_subscription_account" "target" {
-			name            = "azure subscription %[1]s"
+			name            = "azure subscription %s"
 			subscription_id = "00000000-1111-2222-3333-444444444444"
-		}
+		}`, name)
+}
 
-		resource "octopusdeploy_azure_cloud_service_deployment_target" "target" {
-			name                       = "cloud service %[1]s"
-			account_id                 = octopusdeploy_azure_subscription_account.target.id
-			cloud_service_name         = "cloud-service"
-			storage_account_name       = "storage-account"
+const azureCloudServiceTargetMigrationRequiredAttributes = `
+			account_id           = octopusdeploy_azure_subscription_account.target.id
+			cloud_service_name   = "cloud-service"
+			storage_account_name = "storage-account"
+`
+
+func testAzureCloudServiceDeploymentTargetMigration(t *testing.T, attributes string) {
+	t.Skip(azureCloudServiceUnsupported)
+	testDeploymentTargetMigration(t, "octopusdeploy_azure_cloud_service_deployment_target", azureCloudServiceTargetMigrationDependencies, azureCloudServiceTargetMigrationRequiredAttributes+attributes)
+}
+
+func TestAzureCloudServiceDeploymentTargetResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testAzureCloudServiceDeploymentTargetMigration(t, `
 			default_worker_pool_id     = "WorkerPools-1"
 			slot                       = "Staging"
 			swap_if_possible           = true
 			use_current_instance_count = true
-			%[2]s
-		}`, name, deploymentTargetMigrationSharedAttributes)
-
-	testAzureCloudServiceDeploymentTargetMigration(t, config)
+	`+deploymentTargetMigrationSharedAttributes)
 }
 
 func TestAzureCloudServiceDeploymentTargetResourceMinimal_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	useRegistryProviders(t)
-
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := deploymentTargetMigrationDependencies(name) + fmt.Sprintf(`
-		resource "octopusdeploy_azure_subscription_account" "target" {
-			name            = "azure subscription %[1]s"
-			subscription_id = "00000000-1111-2222-3333-444444444444"
-		}
-
-		resource "octopusdeploy_azure_cloud_service_deployment_target" "target" {
-			name                 = "cloud service %[1]s"
-			environments         = [octopusdeploy_environment.target.id]
-			roles                = ["migration-role"]
-			account_id           = octopusdeploy_azure_subscription_account.target.id
-			cloud_service_name   = "cloud-service"
-			storage_account_name = "storage-account"
-		}`, name)
-
-	testAzureCloudServiceDeploymentTargetMigration(t, config)
+	testAzureCloudServiceDeploymentTargetMigration(t, `
+			environments = [octopusdeploy_environment.target.id]
+			roles        = ["migration-role"]
+	`)
 }
 
-func testAzureCloudServiceDeploymentTargetMigration(t *testing.T, config string) {
-	t.Skip(azureCloudServiceUnsupported)
-
-	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { TestAccPreCheck(t) },
-		CheckDestroy: testAccDeploymentTargetsDestroyed("octopusdeploy_azure_cloud_service_deployment_target"),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
-				},
-			},
-		},
-	})
+func TestAzureCloudServiceDeploymentTargetResourceZeroValues_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testAzureCloudServiceDeploymentTargetMigration(t, `
+			default_worker_pool_id     = ""
+			slot                       = ""
+			swap_if_possible           = false
+			use_current_instance_count = false
+	`+deploymentTargetMigrationZeroAttributes)
 }
 
 func TestAzureCloudServiceDeploymentTargetsDataSource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {

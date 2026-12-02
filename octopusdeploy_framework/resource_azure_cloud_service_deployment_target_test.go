@@ -31,8 +31,8 @@ func TestAccOctopusDeployAzureCloudServiceDeploymentTargetBasic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "cloud_service_name", "cloud-service"),
 					resource.TestCheckResourceAttr(resourceName, "storage_account_name", "storage-account"),
 					resource.TestCheckResourceAttrPair(resourceName, "account_id", "octopusdeploy_azure_subscription_account.target", "id"),
-					resource.TestCheckNoResourceAttr(resourceName, "slot"),
-					resource.TestCheckNoResourceAttr(resourceName, "swap_if_possible"),
+					resource.TestCheckResourceAttr(resourceName, "slot", ""),
+					resource.TestCheckResourceAttr(resourceName, "swap_if_possible", "false"),
 				),
 			},
 			{
@@ -52,9 +52,9 @@ func TestAccOctopusDeployAzureCloudServiceDeploymentTargetBasic(t *testing.T) {
 				Config: testAccAzureCloudServiceDeploymentTargetMinimal(name),
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", "cloud service "+name),
-					resource.TestCheckNoResourceAttr(resourceName, "slot"),
-					resource.TestCheckNoResourceAttr(resourceName, "swap_if_possible"),
-					resource.TestCheckNoResourceAttr(resourceName, "use_current_instance_count"),
+					resource.TestCheckResourceAttr(resourceName, "slot", ""),
+					resource.TestCheckResourceAttr(resourceName, "swap_if_possible", "false"),
+					resource.TestCheckResourceAttr(resourceName, "use_current_instance_count", "false"),
 				),
 			},
 		},

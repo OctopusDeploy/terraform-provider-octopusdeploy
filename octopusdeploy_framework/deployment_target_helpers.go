@@ -30,6 +30,16 @@ func readDeploymentTarget(ctx context.Context, config *Config, resp *resource.Re
 	return deploymentTarget
 }
 
+// dropSdkWrittenBlocks calls drop, which empties the blocks the SDK filled in from the API, when the state was last
+// written by the SDK. The resource marks the state it writes, so this happens once.
+func dropSdkWrittenBlocks(ctx context.Context, private util.PrivateStateGetter, drop func()) diag.Diagnostics {
+	sdkWritten, diags := util.IsSdkWrittenState(ctx, private)
+	if sdkWritten && !diags.HasError() {
+		drop()
+	}
+	return diags
+}
+
 // readDeploymentTargetsList runs a deployment target data source query and flattens every target into a list item.
 func readDeploymentTargetsList(
 	ctx context.Context,

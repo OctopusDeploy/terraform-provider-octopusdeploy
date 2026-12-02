@@ -17,7 +17,6 @@ type azureWebAppDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &azureWebAppDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &azureWebAppDeploymentTargetResource{}
 
 func NewAzureWebAppDeploymentTargetResource() resource.Resource {
 	return &azureWebAppDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *azureWebAppDeploymentTargetResource) Schema(_ context.Context, _ resour
 
 func (r *azureWebAppDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *azureWebAppDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.AzureWebAppDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkDeploymentTargetOutputBlock),
-	}
 }
 
 func (r *azureWebAppDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *azureWebAppDeploymentTargetResource) Create(ctx context.Context, req re
 	}
 
 	util.Created(ctx, azureWebAppDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *azureWebAppDeploymentTargetResource) Read(ctx context.Context, req reso
 
 	util.Reading(ctx, azureWebAppDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), azureWebAppDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *azureWebAppDeploymentTargetResource) Read(ctx context.Context, req reso
 	}
 
 	util.Read(ctx, azureWebAppDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *azureWebAppDeploymentTargetResource) Update(ctx context.Context, req re
 	}
 
 	util.Updated(ctx, azureWebAppDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

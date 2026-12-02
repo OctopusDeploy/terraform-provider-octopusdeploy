@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -25,6 +24,11 @@ type CloudRegionDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *CloudRegionDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+}
+
 type CloudRegionDeploymentTargetsDataSourceModel struct {
 	CloudRegionDeploymentTargets types.List `tfsdk:"cloud_region_deployment_targets"`
 
@@ -33,7 +37,7 @@ type CloudRegionDeploymentTargetsDataSourceModel struct {
 
 func (s CloudRegionDeploymentTargetSchema) GetResourceSchema() resourceSchema.Schema {
 	attributes := GetDeploymentTargetResourceAttributes()
-	attributes["default_worker_pool_id"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["default_worker_pool_id"] = optionalZeroString()
 
 	return resourceSchema.Schema{
 		Description: "This resource manages cloud region deployment targets in Octopus Deploy.",
@@ -41,7 +45,6 @@ func (s CloudRegionDeploymentTargetSchema) GetResourceSchema() resourceSchema.Sc
 		Blocks: map[string]resourceSchema.Block{
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -76,7 +79,7 @@ func FlattenCloudRegionDeploymentTarget(ctx context.Context, model *CloudRegionD
 	}
 
 	FlattenDeploymentTarget(&model.DeploymentTargetModel, deploymentTarget, refresh)
-	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, util.StringKeepingNull(model.DefaultWorkerPoolID, endpoint.DefaultWorkerPoolID))
+	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, types.StringValue(endpoint.DefaultWorkerPoolID))
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
 	return diags
 }

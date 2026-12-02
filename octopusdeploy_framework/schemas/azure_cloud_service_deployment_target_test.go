@@ -15,11 +15,11 @@ func TestAzureCloudServiceDeploymentTargetExpandAndFlatten(t *testing.T) {
 	model := AzureCloudServiceDeploymentTargetModel{
 		AccountID:               types.StringValue("Accounts-1"),
 		CloudServiceName:        types.StringValue("cloud-service"),
-		DefaultWorkerPoolID:     types.StringNull(),
+		DefaultWorkerPoolID:     types.StringValue(""),
 		Slot:                    types.StringValue("Staging"),
 		StorageAccountName:      types.StringValue("storage-account"),
 		SwapIfPossible:          types.BoolValue(true),
-		UseCurrentInstanceCount: types.BoolNull(),
+		UseCurrentInstanceCount: types.BoolValue(false),
 	}
 	model.Name = types.StringValue("cloud service")
 
@@ -40,10 +40,10 @@ func TestAzureCloudServiceDeploymentTargetExpandAndFlatten(t *testing.T) {
 	require.Equal(t, "Machines-1", refreshed.ID.ValueString())
 	require.Equal(t, model.AccountID, refreshed.AccountID)
 	require.Equal(t, model.CloudServiceName, refreshed.CloudServiceName)
-	require.True(t, refreshed.DefaultWorkerPoolID.IsNull(), "an unset value stays null")
+	require.Equal(t, model.DefaultWorkerPoolID, refreshed.DefaultWorkerPoolID)
 	require.Equal(t, model.Slot, refreshed.Slot)
 	require.Equal(t, model.StorageAccountName, refreshed.StorageAccountName)
 	require.Equal(t, model.SwapIfPossible, refreshed.SwapIfPossible)
-	require.True(t, refreshed.UseCurrentInstanceCount.IsNull(), "an unset value stays null")
+	require.Equal(t, model.UseCurrentInstanceCount, refreshed.UseCurrentInstanceCount)
 	require.Empty(t, refreshed.Endpoint.Elements())
 }

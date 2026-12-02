@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -31,6 +30,11 @@ type SSHConnectionDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *SSHConnectionDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+}
+
 type SSHConnectionDeploymentTargetsDataSourceModel struct {
 	SSHConnectionDeploymentTargets types.List `tfsdk:"ssh_connection_deployment_targets"`
 
@@ -40,7 +44,7 @@ type SSHConnectionDeploymentTargetsDataSourceModel struct {
 func (s SSHConnectionDeploymentTargetSchema) GetResourceSchema() resourceSchema.Schema {
 	attributes := GetDeploymentTargetResourceAttributes()
 	attributes["account_id"] = resourceSchema.StringAttribute{Required: true}
-	attributes["dot_net_core_platform"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["dot_net_core_platform"] = optionalZeroString()
 	attributes["fingerprint"] = resourceSchema.StringAttribute{Required: true}
 	attributes["host"] = resourceSchema.StringAttribute{Required: true}
 	// The SDK attribute was Optional with a default of 22. A Framework default needs the attribute to be Computed too.
@@ -49,7 +53,7 @@ func (s SSHConnectionDeploymentTargetSchema) GetResourceSchema() resourceSchema.
 		Default:  int64default.StaticInt64(22),
 		Optional: true,
 	}
-	attributes["proxy_id"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["proxy_id"] = optionalZeroString()
 
 	return resourceSchema.Schema{
 		Description: "This resource manages SSH connection deployment targets in Octopus Deploy.",
@@ -57,7 +61,6 @@ func (s SSHConnectionDeploymentTargetSchema) GetResourceSchema() resourceSchema.
 		Blocks: map[string]resourceSchema.Block{
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -95,12 +98,12 @@ func FlattenSSHConnectionDeploymentTarget(ctx context.Context, model *SSHConnect
 
 	FlattenDeploymentTarget(&model.DeploymentTargetModel, deploymentTarget, refresh)
 	model.AccountID = ValueAfterApply(refresh, model.AccountID, types.StringValue(endpoint.AccountID))
-	model.DotNetCorePlatform = ValueAfterApply(refresh, model.DotNetCorePlatform, util.StringKeepingNull(model.DotNetCorePlatform, endpoint.DotNetCorePlatform))
+	model.DotNetCorePlatform = ValueAfterApply(refresh, model.DotNetCorePlatform, types.StringValue(endpoint.DotNetCorePlatform))
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
 	model.Fingerprint = ValueAfterApply(refresh, model.Fingerprint, types.StringValue(endpoint.Fingerprint))
 	model.Host = ValueAfterApply(refresh, model.Host, types.StringValue(endpoint.Host))
 	model.Port = ValueAfterApply(refresh, model.Port, types.Int64Value(int64(endpoint.Port)))
-	model.ProxyID = ValueAfterApply(refresh, model.ProxyID, util.StringKeepingNull(model.ProxyID, endpoint.ProxyID))
+	model.ProxyID = ValueAfterApply(refresh, model.ProxyID, types.StringValue(endpoint.ProxyID))
 	return diags
 }
 

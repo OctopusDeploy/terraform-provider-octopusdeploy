@@ -9,7 +9,6 @@ import (
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/deployments"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -299,13 +298,15 @@ func (b kubernetesAuthenticationBlock) attributeTypes() map[string]attr.Type {
 func (b kubernetesAuthenticationBlock) resourceBlock() resourceSchema.ListNestedBlock {
 	attributes := make(map[string]resourceSchema.Attribute, len(b.attributes))
 	for name, attribute := range b.attributes {
-		switch attribute.attributeType {
-		case types.BoolType:
-			attributes[name] = resourceSchema.BoolAttribute{Optional: true}
-		case types.Int64Type:
-			attributes[name] = resourceSchema.Int64Attribute{Optional: true}
+		switch {
+		case attribute.attributeType == types.BoolType:
+			attributes[name] = optionalZeroBool()
+		case attribute.attributeType == types.Int64Type:
+			attributes[name] = optionalZeroInt64()
+		case attribute.required:
+			attributes[name] = resourceSchema.StringAttribute{Required: true}
 		default:
-			attributes[name] = resourceSchema.StringAttribute{Optional: !attribute.required, Required: attribute.required}
+			attributes[name] = optionalZeroString()
 		}
 	}
 	return resourceSchema.ListNestedBlock{
@@ -318,33 +319,19 @@ func (b kubernetesAuthenticationBlock) listType() types.ListType {
 	return types.ListType{ElemType: types.ObjectType{AttrTypes: b.attributeTypes()}}
 }
 
-// mapValues returns the block to store for API values. With keepNull, optional values keep the prior representation
-// of an unset value (null) when the API returns a zero value. Data source items hold zero values, as the SDK did.
-// A missing prior value is a zero attr value, which is null.
-func (b kubernetesAuthenticationBlock) mapValues(values map[string]any, prior map[string]attr.Value, keepNull bool) types.List {
+// mapValues returns the block to store for API values.
+func (b kubernetesAuthenticationBlock) mapValues(values map[string]any) types.List {
 	attributeTypes := b.attributeTypes()
 	object := make(map[string]attr.Value, len(values))
-	for name, attribute := range b.attributes {
+	for name := range b.attributes {
 		switch value := values[name].(type) {
 		case bool:
-			priorValue, _ := prior[name].(types.Bool)
 			object[name] = types.BoolValue(value)
-			if keepNull {
-				object[name] = util.BoolKeepingNull(priorValue, value)
-			}
 		case int64:
-			priorValue, _ := prior[name].(types.Int64)
 			object[name] = types.Int64Value(value)
-			if keepNull {
-				object[name] = util.Int64KeepingNull(priorValue, value)
-			}
 		default:
 			text, _ := value.(string)
-			priorValue, _ := prior[name].(types.String)
 			object[name] = types.StringValue(text)
-			if keepNull && !attribute.required {
-				object[name] = util.StringKeepingNull(priorValue, text)
-			}
 		}
 	}
 	return types.ListValueMust(types.ObjectType{AttrTypes: attributeTypes}, []attr.Value{types.ObjectValueMust(attributeTypes, object)})
@@ -353,20 +340,20 @@ func (b kubernetesAuthenticationBlock) mapValues(values map[string]any, prior ma
 func (s KubernetesClusterDeploymentTargetSchema) GetResourceSchema() resourceSchema.Schema {
 	attributes := GetDeploymentTargetResourceAttributes()
 	for _, name := range []string{"cluster_certificate", "cluster_certificate_path", "container_options", "default_worker_pool_id", "namespace", "proxy_id"} {
-		attributes[name] = resourceSchema.StringAttribute{Optional: true}
+		attributes[name] = optionalZeroString()
 	}
 	attributes["cluster_url"] = resourceSchema.StringAttribute{Required: true}
-	attributes["running_in_container"] = resourceSchema.BoolAttribute{Optional: true}
-	attributes["skip_tls_verification"] = resourceSchema.BoolAttribute{Optional: true}
+	attributes["running_in_container"] = optionalZeroBool()
+	attributes["skip_tls_verification"] = optionalZeroBool()
 
 	blocks := map[string]resourceSchema.Block{
 		"container": resourceSchema.ListNestedBlock{
 			NestedObject: resourceSchema.NestedBlockObject{
 				Attributes: map[string]resourceSchema.Attribute{
-					"dockerfile": resourceSchema.StringAttribute{Optional: true},
-					"feed_id":    resourceSchema.StringAttribute{Optional: true},
-					"git_url":    resourceSchema.StringAttribute{Optional: true},
-					"image":      resourceSchema.StringAttribute{Optional: true},
+					"dockerfile": optionalZeroString(),
+					"feed_id":    optionalZeroString(),
+					"git_url":    optionalZeroString(),
+					"image":      optionalZeroString(),
 				},
 			},
 		},
@@ -380,7 +367,6 @@ func (s KubernetesClusterDeploymentTargetSchema) GetResourceSchema() resourceSch
 		Description: "This resource manages Kubernetes cluster deployment targets in Octopus Deploy.",
 		Attributes:  attributes,
 		Blocks:      blocks,
-		Version:     DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -397,25 +383,16 @@ func (s KubernetesClusterDeploymentTargetSchema) GetDatasourceSchema() datasourc
 	}
 }
 
-// DropSdkKubernetesClusterDeploymentTargetBlock is the dropBlock rule of util.SdkStateUpgrader for Kubernetes cluster
-// targets. On top of the shared output blocks, the SDK filled container in from the API when it was not configured, so
-// a container holding no value is emptied.
-func DropSdkKubernetesClusterDeploymentTargetBlock(blockName string, elements []any) bool {
-	if DropSdkDeploymentTargetOutputBlock(blockName, elements) {
-		return true
-	}
-	if blockName != "container" {
-		return false
-	}
-	for _, element := range elements {
-		container, _ := element.(map[string]any)
-		for _, value := range container {
-			if s, ok := value.(string); ok && s != "" {
-				return false
-			}
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK. On top of endpoint, the
+// SDK filled container in when it was not configured, so a container holding no value is emptied.
+func (m *KubernetesClusterDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+	for _, value := range firstListObject(m.Container) {
+		if s, ok := value.(types.String); ok && s.ValueString() != "" {
+			return
 		}
 	}
-	return true
+	m.Container = types.ListNull(types.ObjectType{AttrTypes: getKubernetesClusterContainerAttributeTypes()})
 }
 
 // KubernetesClusterAuthenticationValidator checks that exactly one authentication block is configured, as the SDK's
@@ -560,16 +537,16 @@ func FlattenKubernetesClusterDeploymentTarget(ctx context.Context, model *Kubern
 	}
 
 	FlattenDeploymentTarget(&model.DeploymentTargetModel, deploymentTarget, refresh)
-	model.ClusterCertificate = ValueAfterApply(refresh, model.ClusterCertificate, util.StringKeepingNull(model.ClusterCertificate, endpoint.ClusterCertificate))
-	model.ClusterCertificatePath = ValueAfterApply(refresh, model.ClusterCertificatePath, util.StringKeepingNull(model.ClusterCertificatePath, endpoint.ClusterCertificatePath))
+	model.ClusterCertificate = ValueAfterApply(refresh, model.ClusterCertificate, types.StringValue(endpoint.ClusterCertificate))
+	model.ClusterCertificatePath = ValueAfterApply(refresh, model.ClusterCertificatePath, types.StringValue(endpoint.ClusterCertificatePath))
 	model.ClusterURL = ValueAfterApply(refresh, model.ClusterURL, types.StringValue(clusterURL))
-	model.ContainerOptions = ValueAfterApply(refresh, model.ContainerOptions, util.StringKeepingNull(model.ContainerOptions, endpoint.ContainerOptions))
-	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, util.StringKeepingNull(model.DefaultWorkerPoolID, endpoint.DefaultWorkerPoolID))
+	model.ContainerOptions = ValueAfterApply(refresh, model.ContainerOptions, types.StringValue(endpoint.ContainerOptions))
+	model.DefaultWorkerPoolID = ValueAfterApply(refresh, model.DefaultWorkerPoolID, types.StringValue(endpoint.DefaultWorkerPoolID))
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
-	model.Namespace = ValueAfterApply(refresh, model.Namespace, util.StringKeepingNull(model.Namespace, endpoint.Namespace))
-	model.ProxyID = ValueAfterApply(refresh, model.ProxyID, util.StringKeepingNull(model.ProxyID, endpoint.ProxyID))
-	model.RunningInContainer = ValueAfterApply(refresh, model.RunningInContainer, util.BoolKeepingNull(model.RunningInContainer, endpoint.RunningInContainer))
-	model.SkipTLSVerification = ValueAfterApply(refresh, model.SkipTLSVerification, util.BoolKeepingNull(model.SkipTLSVerification, endpoint.SkipTLSVerification))
+	model.Namespace = ValueAfterApply(refresh, model.Namespace, types.StringValue(endpoint.Namespace))
+	model.ProxyID = ValueAfterApply(refresh, model.ProxyID, types.StringValue(endpoint.ProxyID))
+	model.RunningInContainer = ValueAfterApply(refresh, model.RunningInContainer, types.BoolValue(endpoint.RunningInContainer))
+	model.SkipTLSVerification = ValueAfterApply(refresh, model.SkipTLSVerification, types.BoolValue(endpoint.SkipTLSVerification))
 	model.Container = mapKubernetesClusterContainer(model.Container, endpoint.Container, refresh, imported)
 	mapKubernetesClusterAuthentication(model, endpoint.Authentication, refresh)
 	return diags
@@ -608,7 +585,7 @@ func mapKubernetesClusterAuthentication(model *KubernetesClusterDeploymentTarget
 			model.setAuthenticationBlock(name, types.ListValueMust(block.listType().ElemType, []attr.Value{}))
 			continue
 		}
-		model.setAuthenticationBlock(name, block.mapValues(values, firstListObject(model.authenticationBlock(name)), true))
+		model.setAuthenticationBlock(name, block.mapValues(values))
 	}
 }
 
@@ -643,16 +620,11 @@ func mapKubernetesClusterContainer(prior types.List, container *deployments.Depl
 		return empty
 	}
 
-	value := func(name string, apiValue string) attr.Value {
-		priorValue, _ := priorValues[name].(types.String) // a missing value is the zero value, which is null
-		return util.StringKeepingNull(priorValue, apiValue)
-	}
-
 	return types.ListValueMust(elementType, []attr.Value{types.ObjectValueMust(attributeTypes, map[string]attr.Value{
-		"dockerfile": value("dockerfile", container.Dockerfile),
-		"feed_id":    value("feed_id", container.FeedID),
-		"git_url":    value("git_url", container.GitUrl),
-		"image":      value("image", container.Image),
+		"dockerfile": types.StringValue(container.Dockerfile),
+		"feed_id":    types.StringValue(container.FeedID),
+		"git_url":    types.StringValue(container.GitUrl),
+		"image":      types.StringValue(container.Image),
 	})})
 }
 
@@ -716,7 +688,7 @@ func FlattenKubernetesClusterDeploymentTargetElement(deploymentTarget *machines.
 		block := kubernetesAuthenticationBlocks[name]
 		if endpoint.Authentication != nil && !matched {
 			if blockValues, ok := block.flatten(endpoint.Authentication); ok {
-				values[name] = block.mapValues(blockValues, nil, false)
+				values[name] = block.mapValues(blockValues)
 				matched = true
 				continue
 			}

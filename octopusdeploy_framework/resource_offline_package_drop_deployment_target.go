@@ -17,7 +17,6 @@ type offlinePackageDropDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &offlinePackageDropDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &offlinePackageDropDeploymentTargetResource{}
 
 func NewOfflinePackageDropDeploymentTargetResource() resource.Resource {
 	return &offlinePackageDropDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *offlinePackageDropDeploymentTargetResource) Schema(_ context.Context, _
 
 func (r *offlinePackageDropDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *offlinePackageDropDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.OfflinePackageDropDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkOfflinePackageDropDeploymentTargetBlock),
-	}
 }
 
 func (r *offlinePackageDropDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *offlinePackageDropDeploymentTargetResource) Create(ctx context.Context,
 	}
 
 	util.Created(ctx, offlinePackageDropDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *offlinePackageDropDeploymentTargetResource) Read(ctx context.Context, r
 
 	util.Reading(ctx, offlinePackageDropDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), offlinePackageDropDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *offlinePackageDropDeploymentTargetResource) Read(ctx context.Context, r
 	}
 
 	util.Read(ctx, offlinePackageDropDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *offlinePackageDropDeploymentTargetResource) Update(ctx context.Context,
 	}
 
 	util.Updated(ctx, offlinePackageDropDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

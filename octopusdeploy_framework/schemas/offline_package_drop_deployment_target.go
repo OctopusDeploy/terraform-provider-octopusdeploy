@@ -5,7 +5,6 @@ import (
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -56,13 +55,15 @@ func (s OfflinePackageDropDeploymentTargetSchema) GetResourceSchema() resourceSc
 		Blocks: map[string]resourceSchema.Block{
 			"destination": resourceSchema.ListNestedBlock{
 				NestedObject: resourceSchema.NestedBlockObject{
-					Attributes: getOfflinePackageDropDestinationResourceAttributes(),
+					Attributes: map[string]resourceSchema.Attribute{
+						"destination_type": optionalZeroString(),
+						"drop_folder_path": optionalZeroString(),
+					},
 				},
 				Validators: []validator.List{listvalidator.SizeAtMost(1)},
 			},
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -79,23 +80,17 @@ func (s OfflinePackageDropDeploymentTargetSchema) GetDatasourceSchema() datasour
 	}
 }
 
-// DropSdkOfflinePackageDropDeploymentTargetBlock is the dropBlock rule of util.SdkStateUpgrader for offline package drop
-// targets. On top of the shared output blocks, the SDK filled destination in with the server default when it was not
-// configured, so a destination holding only that default is emptied.
-func DropSdkOfflinePackageDropDeploymentTargetBlock(blockName string, elements []any) bool {
-	if DropSdkDeploymentTargetOutputBlock(blockName, elements) {
-		return true
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK. On top of endpoint, the
+// SDK filled destination in with the server default when it was not configured, so a destination holding only that
+// default is emptied.
+func (m *OfflinePackageDropDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+	destination := firstListObject(m.Destination)
+	destinationType, _ := destination["destination_type"].(types.String)
+	dropFolderPath, _ := destination["drop_folder_path"].(types.String)
+	if destination == nil || (destinationType.ValueString() == defaultOfflinePackageDropDestinationType && dropFolderPath.ValueString() == "") {
+		m.Destination = types.ListNull(types.ObjectType{AttrTypes: GetOfflinePackageDropDestinationAttributeTypes()})
 	}
-	if blockName != "destination" {
-		return false
-	}
-	if len(elements) == 0 {
-		return true
-	}
-	destination, _ := elements[0].(map[string]any)
-	destinationType, _ := destination["destination_type"].(string)
-	dropFolderPath, _ := destination["drop_folder_path"].(string)
-	return destinationType == defaultOfflinePackageDropDestinationType && dropFolderPath == ""
 }
 
 func ExpandOfflinePackageDropDeploymentTarget(model OfflinePackageDropDeploymentTargetModel) *machines.DeploymentTarget {
@@ -172,21 +167,16 @@ func mapOfflinePackageDropDestination(prior types.List, destination *machines.Of
 		return empty
 	}
 
-	priorType, priorPath := types.StringNull(), types.StringNull()
 	switch {
 	case configured:
-		if object, ok := prior.Elements()[0].(types.Object); ok {
-			priorType, _ = object.Attributes()["destination_type"].(types.String)
-			priorPath, _ = object.Attributes()["drop_folder_path"].(types.String)
-		}
 	case imported && (destination.DestinationType != defaultOfflinePackageDropDestinationType || destination.DropFolderPath != ""):
 	default:
 		return empty
 	}
 
 	return types.ListValueMust(elementType, []attr.Value{types.ObjectValueMust(attributeTypes, map[string]attr.Value{
-		"destination_type": util.StringKeepingNull(priorType, destination.DestinationType),
-		"drop_folder_path": util.StringKeepingNull(priorPath, destination.DropFolderPath),
+		"destination_type": types.StringValue(destination.DestinationType),
+		"drop_folder_path": types.StringValue(destination.DropFolderPath),
 	})})
 }
 

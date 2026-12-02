@@ -82,13 +82,11 @@ var kubernetesClusterTargetAuthentications = map[string]string{
 			}`,
 }
 
-// kubernetesClusterTargetConfig returns a Kubernetes cluster target with every optional attribute and the container
-// block configured, authenticating with the given block. running_in_container is left out: Octopus Server ignores it
-// and always returns false.
-func kubernetesClusterTargetConfig(name string, authentication string) string {
-	return kubernetesClusterTargetAccounts(name) + fmt.Sprintf(`
-		resource "octopusdeploy_kubernetes_cluster_deployment_target" "target" {
-			name                     = "kubernetes cluster %[1]s"
+// kubernetesClusterTargetAttributes returns the attributes of a Kubernetes cluster target with every optional attribute
+// and the container block configured, authenticating with the given block. running_in_container is left out: Octopus
+// Server ignores it and always returns false.
+func kubernetesClusterTargetAttributes(authentication string) string {
+	return fmt.Sprintf(`
 			cluster_url              = "https://k8s.example.com"
 			cluster_certificate      = octopusdeploy_certificate.target.id
 			cluster_certificate_path = "/etc/ssl/certs/cluster.pem"
@@ -96,14 +94,26 @@ func kubernetesClusterTargetConfig(name string, authentication string) string {
 			default_worker_pool_id   = "WorkerPools-1"
 			namespace                = "production"
 			skip_tls_verification    = true
-			%[2]s
+			%[1]s
 
 			container {
 				feed_id = "Feeds-1"
 				image   = "octopusdeploy/worker-tools:ubuntu.22.04"
 			}
-			%[3]s
-		}`, name, deploymentTargetMigrationSharedAttributes, authentication)
+			%[2]s`, deploymentTargetMigrationSharedAttributes, authentication)
+}
+
+// kubernetesClusterTargetConfig returns a Kubernetes cluster target configured by kubernetesClusterTargetAttributes.
+func kubernetesClusterTargetConfig(name string, authentication string) string {
+	return kubernetesClusterTargetAccounts(name) + fmt.Sprintf(`
+		resource "octopusdeploy_kubernetes_cluster_deployment_target" "target" {
+			name = "kubernetes cluster %s"
+			%s
+		}`, name, kubernetesClusterTargetAttributes(authentication))
+}
+
+func testKubernetesClusterDeploymentTargetMigration(t *testing.T, attributes string) {
+	testDeploymentTargetMigration(t, "octopusdeploy_kubernetes_cluster_deployment_target", kubernetesClusterTargetAccounts, attributes)
 }
 
 func TestKubernetesClusterDeploymentTargetResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
@@ -116,25 +126,13 @@ func TestKubernetesClusterDeploymentTargetResource_UpgradeFromSDK_ToPluginFramew
 		"pod_authentication",
 	} {
 		t.Run(blockName, func(t *testing.T) {
-			useRegistryProviders(t)
-			name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-			testKubernetesClusterDeploymentTargetMigration(t, kubernetesClusterTargetConfig(name, kubernetesClusterTargetAuthentications[blockName]))
+			testKubernetesClusterDeploymentTargetMigration(t, kubernetesClusterTargetAttributes(kubernetesClusterTargetAuthentications[blockName]))
 		})
 	}
 }
 
 func TestKubernetesClusterDeploymentTargetResourceMinimal_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	useRegistryProviders(t)
-
-	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := deploymentTargetMigrationDependencies(name) + fmt.Sprintf(`
-		resource "octopusdeploy_username_password_account" "target" {
-			name     = "username password %[1]s"
-			username = "test-user"
-		}
-
-		resource "octopusdeploy_kubernetes_cluster_deployment_target" "target" {
-			name         = "kubernetes cluster %[1]s"
+	testKubernetesClusterDeploymentTargetMigration(t, `
 			environments = [octopusdeploy_environment.target.id]
 			roles        = ["migration-role"]
 			cluster_url  = "https://k8s.example.com"
@@ -142,29 +140,40 @@ func TestKubernetesClusterDeploymentTargetResourceMinimal_UpgradeFromSDK_ToPlugi
 			authentication {
 				account_id = octopusdeploy_username_password_account.target.id
 			}
-		}`, name)
-
-	testKubernetesClusterDeploymentTargetMigration(t, config)
+	`)
 }
 
-func testKubernetesClusterDeploymentTargetMigration(t *testing.T, config string) {
-	resource.Test(t, resource.TestCase{
-		PreCheck:     func() { TestAccPreCheck(t) },
-		CheckDestroy: testAccDeploymentTargetsDestroyed("octopusdeploy_kubernetes_cluster_deployment_target"),
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
-				},
-			},
-		},
-	})
+// Every optional attribute, including those in the container and authentication blocks, is set to its zero value.
+func TestKubernetesClusterDeploymentTargetResourceZeroValues_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	testKubernetesClusterDeploymentTargetMigration(t, `
+			cluster_url              = "https://k8s.example.com"
+			cluster_certificate      = ""
+			cluster_certificate_path = ""
+			container_options        = ""
+			default_worker_pool_id   = ""
+			namespace                = ""
+			proxy_id                 = ""
+			running_in_container     = false
+			skip_tls_verification    = false
+	`+deploymentTargetMigrationZeroAttributes+`
+			container {
+				dockerfile = ""
+				feed_id    = "Feeds-1"
+				git_url    = ""
+				image      = "octopusdeploy/worker-tools:ubuntu.22.04"
+			}
+
+			aws_account_authentication {
+				account_id                   = octopusdeploy_aws_account.target.id
+				cluster_name                 = "aws-cluster"
+				assume_role                  = false
+				assume_role_external_id      = ""
+				assume_role_session_duration = 0
+				assumed_role_arn             = ""
+				assumed_role_session         = ""
+				use_instance_role            = false
+			}
+	`)
 }
 
 func TestKubernetesClusterDeploymentTargetsDataSource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {

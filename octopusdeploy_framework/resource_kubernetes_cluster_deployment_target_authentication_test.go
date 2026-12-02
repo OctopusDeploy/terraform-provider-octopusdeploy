@@ -65,7 +65,7 @@ func TestAccKubernetesClusterDeploymentTargetAuthenticationTypes(t *testing.T) {
 	})
 }
 
-// Removing the optional attributes and the container block sends empty values, and leaves them unset in state.
+// Removing the optional attributes and the container block sends empty values, and resets them to zero values in state.
 func TestAccKubernetesClusterDeploymentTargetRemovesOptionalValues(t *testing.T) {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := "octopusdeploy_kubernetes_cluster_deployment_target.target"
@@ -89,8 +89,8 @@ func TestAccKubernetesClusterDeploymentTargetRemovesOptionalValues(t *testing.T)
 				Config: minimal,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "container.#", "0"),
-					resource.TestCheckNoResourceAttr(resourceName, "namespace"),
-					resource.TestCheckNoResourceAttr(resourceName, "skip_tls_verification"),
+					resource.TestCheckResourceAttr(resourceName, "namespace", ""),
+					resource.TestCheckResourceAttr(resourceName, "skip_tls_verification", "false"),
 					resource.TestCheckResourceAttr(resourceName, "aws_account_authentication.0.assume_role", "true"),
 				),
 			},

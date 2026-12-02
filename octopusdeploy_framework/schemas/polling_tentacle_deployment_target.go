@@ -5,7 +5,6 @@ import (
 	"net/url"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -28,6 +27,12 @@ type PollingTentacleDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *PollingTentacleDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+	m.TentacleVersionDetails = DropSdkTentacleVersionDetails()
+}
+
 type PollingTentacleDeploymentTargetsDataSourceModel struct {
 	PollingTentacleDeploymentTargets types.List `tfsdk:"polling_tentacle_deployment_targets"`
 
@@ -36,7 +41,7 @@ type PollingTentacleDeploymentTargetsDataSourceModel struct {
 
 func (s PollingTentacleDeploymentTargetSchema) GetResourceSchema() resourceSchema.Schema {
 	attributes := GetDeploymentTargetResourceAttributes()
-	attributes["certificate_signature_algorithm"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["certificate_signature_algorithm"] = optionalZeroString()
 	// The SDK suppressed casing differences; the flatten keeps the configured casing instead (TentacleURLValue).
 	attributes["tentacle_url"] = resourceSchema.StringAttribute{
 		Description: "The polling subscription URI that this tentacle uses to queue messages. Casing is not significant; Octopus Server stores the URI with a lowercase host.",
@@ -50,7 +55,6 @@ func (s PollingTentacleDeploymentTargetSchema) GetResourceSchema() resourceSchem
 			"endpoint":                 GetDeploymentTargetEndpointResourceBlock(),
 			"tentacle_version_details": GetTentacleVersionDetailsResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -87,7 +91,7 @@ func FlattenPollingTentacleDeploymentTarget(ctx context.Context, model *PollingT
 	}
 
 	FlattenDeploymentTarget(&model.DeploymentTargetModel, deploymentTarget, refresh)
-	model.CertificateSignatureAlgorithm = ValueAfterApply(refresh, model.CertificateSignatureAlgorithm, util.StringKeepingNull(model.CertificateSignatureAlgorithm, endpoint.CertificateSignatureAlgorithm))
+	model.CertificateSignatureAlgorithm = ValueAfterApply(refresh, model.CertificateSignatureAlgorithm, types.StringValue(endpoint.CertificateSignatureAlgorithm))
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
 	model.TentacleURL = ValueAfterApply(refresh, model.TentacleURL, TentacleURLValue(model.TentacleURL, endpoint.URI))
 	model.TentacleVersionDetails = MapTentacleVersionDetails(model.TentacleVersionDetails, endpoint.TentacleVersionDetails, refresh)

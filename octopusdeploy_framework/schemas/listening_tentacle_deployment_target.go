@@ -34,6 +34,11 @@ type ListeningTentacleDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *ListeningTentacleDeploymentTargetModel) DropSdkBlocks() {
+	m.TentacleVersionDetails = DropSdkTentacleVersionDetails()
+}
+
 type ListeningTentacleDeploymentTargetsDataSourceModel struct {
 	ListeningTentacleDeploymentTargets types.List `tfsdk:"listening_tentacle_deployment_targets"`
 
@@ -122,7 +127,6 @@ func (s ListeningTentacleDeploymentTargetSchema) GetResourceSchema() resourceSch
 		Blocks: map[string]resourceSchema.Block{
 			"tentacle_version_details": GetTentacleVersionDetailsResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 

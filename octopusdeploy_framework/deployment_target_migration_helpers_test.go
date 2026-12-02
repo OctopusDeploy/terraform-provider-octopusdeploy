@@ -2,15 +2,64 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 // Helpers for the deployment target migration tests.
 //
 // The tests do not configure the endpoint block. Release 1.22.1 always filled it in from the API, the Framework keeps
-// it only as configured, and the state upgrade empties it, so a configuration that sets it plans a one-time update.
+// it only as configured, and Read empties it in state the SDK wrote, so a configuration that sets it plans a one-time
+// update.
+
+// testDeploymentTargetMigration manages one target of resourceType, named "target", that sets attributes, next to the
+// resources dependencies returns for a random name. It applies the configuration with release 1.22.1 and expects this
+// build to plan no change. It then renames the target with this build, so the Framework writes the state, and expects
+// 1.22.1 to plan no change for it, which is what a rollback sees.
+func testDeploymentTargetMigration(t *testing.T, resourceType string, dependencies func(name string) string, attributes string) {
+	t.Helper()
+	useRegistryProviders(t)
+
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(targetName string) string {
+		return dependencies(name) + fmt.Sprintf(`
+		resource %q "target" {
+			name = %q
+			%s
+		}`, resourceType, targetName, attributes)
+	}
+	emptyPlan := resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:     func() { TestAccPreCheck(t) },
+		CheckDestroy: testAccDeploymentTargetsDestroyed(resourceType),
+		Steps: []resource.TestStep{
+			{
+				ExternalProviders: releasedProvider("1.22.1"),
+				Config:            config("target " + name),
+			},
+			{
+				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+				Config:                   config("target " + name),
+				ConfigPlanChecks:         emptyPlan,
+			},
+			{
+				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+				Config:                   config("renamed " + name),
+			},
+			{
+				ExternalProviders: releasedProvider("1.22.1"),
+				Config:            config("renamed " + name),
+				ConfigPlanChecks:  emptyPlan,
+			},
+		},
+	})
+}
 
 // deploymentTargetMigrationDependencies returns an environment, a tenant and a tenant tag, referenced by
 // deploymentTargetMigrationSharedAttributes.
@@ -46,6 +95,16 @@ const deploymentTargetMigrationSharedAttributes = `
 			tenanted_deployment_participation = "TenantedOrUntenanted"
 			tenants                           = [octopusdeploy_tenant.target.id]
 			tenant_tags                       = [octopusdeploy_tag.target.canonical_tag_name]
+`
+
+// deploymentTargetMigrationZeroAttributes sets the shared deployment target attributes a customer may set to zero
+// values.
+const deploymentTargetMigrationZeroAttributes = `
+			environments = [octopusdeploy_environment.target.id]
+			roles        = ["migration-role"]
+			is_disabled  = false
+			tenants      = []
+			tenant_tags  = []
 `
 
 // deploymentTargetsMissingFilters returns filters for a deployment target data source that match nothing. Release

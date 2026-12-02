@@ -17,7 +17,6 @@ type cloudRegionDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &cloudRegionDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &cloudRegionDeploymentTargetResource{}
 
 func NewCloudRegionDeploymentTargetResource() resource.Resource {
 	return &cloudRegionDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *cloudRegionDeploymentTargetResource) Schema(_ context.Context, _ resour
 
 func (r *cloudRegionDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *cloudRegionDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.CloudRegionDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkDeploymentTargetOutputBlock),
-	}
 }
 
 func (r *cloudRegionDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *cloudRegionDeploymentTargetResource) Create(ctx context.Context, req re
 	}
 
 	util.Created(ctx, cloudRegionDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *cloudRegionDeploymentTargetResource) Read(ctx context.Context, req reso
 
 	util.Reading(ctx, cloudRegionDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), cloudRegionDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *cloudRegionDeploymentTargetResource) Read(ctx context.Context, req reso
 	}
 
 	util.Read(ctx, cloudRegionDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *cloudRegionDeploymentTargetResource) Update(ctx context.Context, req re
 	}
 
 	util.Updated(ctx, cloudRegionDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

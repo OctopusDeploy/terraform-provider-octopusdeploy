@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -28,6 +27,11 @@ type AzureWebAppDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *AzureWebAppDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+}
+
 type AzureWebAppDeploymentTargetsDataSourceModel struct {
 	AzureWebAppDeploymentTargets types.List `tfsdk:"azure_web_app_deployment_targets"`
 
@@ -39,7 +43,7 @@ func (s AzureWebAppDeploymentTargetSchema) GetResourceSchema() resourceSchema.Sc
 	attributes["account_id"] = resourceSchema.StringAttribute{Required: true}
 	attributes["resource_group_name"] = resourceSchema.StringAttribute{Required: true}
 	attributes["web_app_name"] = resourceSchema.StringAttribute{Required: true}
-	attributes["web_app_slot_name"] = resourceSchema.StringAttribute{Optional: true}
+	attributes["web_app_slot_name"] = optionalZeroString()
 
 	return resourceSchema.Schema{
 		Description: "This resource manages Azure web app deployment targets in Octopus Deploy.",
@@ -47,7 +51,6 @@ func (s AzureWebAppDeploymentTargetSchema) GetResourceSchema() resourceSchema.Sc
 		Blocks: map[string]resourceSchema.Block{
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
@@ -89,7 +92,7 @@ func FlattenAzureWebAppDeploymentTarget(ctx context.Context, model *AzureWebAppD
 	model.Endpoint = KeepConfiguredEndpoint(ctx, model.Endpoint)
 	model.ResourceGroupName = ValueAfterApply(refresh, model.ResourceGroupName, types.StringValue(endpoint.ResourceGroupName))
 	model.WebAppName = ValueAfterApply(refresh, model.WebAppName, types.StringValue(endpoint.WebAppName))
-	model.WebAppSlotName = ValueAfterApply(refresh, model.WebAppSlotName, util.StringKeepingNull(model.WebAppSlotName, endpoint.WebAppSlotName))
+	model.WebAppSlotName = ValueAfterApply(refresh, model.WebAppSlotName, types.StringValue(endpoint.WebAppSlotName))
 	return diags
 }
 

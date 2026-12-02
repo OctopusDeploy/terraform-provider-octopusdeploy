@@ -17,7 +17,6 @@ type azureServiceFabricClusterDeploymentTargetResource struct {
 }
 
 var _ resource.ResourceWithImportState = &azureServiceFabricClusterDeploymentTargetResource{}
-var _ resource.ResourceWithUpgradeState = &azureServiceFabricClusterDeploymentTargetResource{}
 
 func NewAzureServiceFabricClusterDeploymentTargetResource() resource.Resource {
 	return &azureServiceFabricClusterDeploymentTargetResource{}
@@ -33,12 +32,6 @@ func (r *azureServiceFabricClusterDeploymentTargetResource) Schema(_ context.Con
 
 func (r *azureServiceFabricClusterDeploymentTargetResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
-}
-
-func (r *azureServiceFabricClusterDeploymentTargetResource) UpgradeState(_ context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: util.SdkStateUpgrader(schemas.AzureServiceFabricClusterDeploymentTargetSchema{}.GetResourceSchema(), schemas.DropSdkDeploymentTargetOutputBlock),
-	}
 }
 
 func (r *azureServiceFabricClusterDeploymentTargetResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,6 +55,7 @@ func (r *azureServiceFabricClusterDeploymentTargetResource) Create(ctx context.C
 	}
 
 	util.Created(ctx, azureServiceFabricClusterDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
@@ -74,6 +68,11 @@ func (r *azureServiceFabricClusterDeploymentTargetResource) Read(ctx context.Con
 
 	util.Reading(ctx, azureServiceFabricClusterDeploymentTargetDescription, state.ID.ValueString())
 
+	resp.Diagnostics.Append(dropSdkWrittenBlocks(ctx, req.Private, state.DropSdkBlocks)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
 	deploymentTarget := readDeploymentTarget(ctx, r.Config, resp, state, state.SpaceID.ValueString(), azureServiceFabricClusterDeploymentTargetDescription)
 	if deploymentTarget == nil {
 		return
@@ -85,6 +84,7 @@ func (r *azureServiceFabricClusterDeploymentTargetResource) Read(ctx context.Con
 	}
 
 	util.Read(ctx, azureServiceFabricClusterDeploymentTargetDescription, state.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -113,6 +113,7 @@ func (r *azureServiceFabricClusterDeploymentTargetResource) Update(ctx context.C
 	}
 
 	util.Updated(ctx, azureServiceFabricClusterDeploymentTargetDescription, plan.ID.ValueString())
+	resp.Diagnostics.Append(util.MarkFrameworkWrittenState(ctx, resp.Private)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 

@@ -36,6 +36,11 @@ type AzureServiceFabricClusterDeploymentTargetModel struct {
 	DeploymentTargetModel
 }
 
+// DropSdkBlocks empties the blocks the SDK filled in from the API, for state written by the SDK.
+func (m *AzureServiceFabricClusterDeploymentTargetModel) DropSdkBlocks() {
+	m.Endpoint = DropSdkEndpoint()
+}
+
 type AzureServiceFabricClusterDeploymentTargetsDataSourceModel struct {
 	AzureServiceFabricClusterDeploymentTargets types.List `tfsdk:"azure_service_fabric_cluster_deployment_targets"`
 
@@ -71,7 +76,6 @@ func (s AzureServiceFabricClusterDeploymentTargetSchema) GetResourceSchema() res
 		Blocks: map[string]resourceSchema.Block{
 			"endpoint": GetDeploymentTargetEndpointResourceBlock(),
 		},
-		Version: DeploymentTargetSchemaVersion,
 	}
 }
 
