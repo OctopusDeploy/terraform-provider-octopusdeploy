@@ -7,8 +7,9 @@
 #   make testacc TESTS='^TestAccFoo$'   # run tests against it
 #   make testacc-down                   # stop and delete all data
 #
-# Keep the Octopus environment in step with TestMain in octopusdeploy_framework/testing_container_test.go and the
-# version with OCTOTESTVERSION in .github/workflows/integration-tests.yaml.
+# CI uses this file too (.github/workflows/integration-tests.yaml), which sets OCTOTESTVERSION. Keep the Octopus
+# environment in step with TestMain in octopusdeploy_framework/testing_container_test.go, which configures the
+# -createSharedContainer=true path.
 
 name: terraform-provider-octopusdeploy-testacc
 
