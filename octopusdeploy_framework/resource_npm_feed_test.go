@@ -10,8 +10,6 @@ import (
 )
 
 func TestAccOctopusDeployNpmFeed(t *testing.T) {
-	t.Skip("Skipping until server is updated with NPM feed support")
-
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_npm_feed." + localName
 
@@ -36,6 +34,7 @@ func TestAccOctopusDeployNpmFeed(t *testing.T) {
 					resource.TestCheckResourceAttr(prefix, "name", name),
 					resource.TestCheckResourceAttr(prefix, "password", password),
 					resource.TestCheckResourceAttr(prefix, "username", username),
+					testFeedUsernameOnServer(prefix, username),
 				),
 				Config: testNpmFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, feedURI, name, username, password),
 			},
@@ -44,6 +43,13 @@ func TestAccOctopusDeployNpmFeed(t *testing.T) {
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"password"},
+			},
+			{
+				Config: testNpmFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, feedURI, name+"-updated", username, password),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "name", name+"-updated"),
+					testFeedUsernameOnServer(prefix, username),
+				),
 			},
 		},
 	})
