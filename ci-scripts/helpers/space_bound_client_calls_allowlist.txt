@@ -1,0 +1,17 @@
+# Existing space-bound client calls, as "<count> <file> <Service>.<Method>". Lower or remove entries as they are fixed.
+1 octopusdeploy/resource_external_feed_create_release_trigger.go ProjectTriggers.DeleteByID
+1 octopusdeploy/resource_external_feed_create_release_trigger.go ProjectTriggers.GetByID
+1 octopusdeploy/resource_project_deployment_target_trigger.go ProjectTriggers.DeleteByID
+1 octopusdeploy/resource_project_deployment_target_trigger.go ProjectTriggers.GetByID
+1 octopusdeploy/resource_project_deployment_target_trigger.go Projects.GetByID
+1 octopusdeploy/resource_team.go ScopedUserRoles.DeleteByID
+1 octopusdeploy/resource_team.go Teams.DeleteByID
+1 octopusdeploy/resource_team.go Teams.GetByID
+1 octopusdeploy_framework/resource_git_trigger.go ProjectTriggers.DeleteByID
+2 octopusdeploy_framework/resource_git_trigger.go ProjectTriggers.GetByID
+1 octopusdeploy_framework/resource_scoped_user_role.go ScopedUserRoles.DeleteByID
+1 octopusdeploy_framework/resource_scoped_user_role.go ScopedUserRoles.GetByID
+1 octopusdeploy_framework/resource_space.go Spaces.DeleteByID
+1 octopusdeploy_framework/resource_team.go ScopedUserRoles.DeleteByID
+1 octopusdeploy_framework/resource_team.go Teams.DeleteByID
+1 octopusdeploy_framework/resource_team.go Teams.GetByID

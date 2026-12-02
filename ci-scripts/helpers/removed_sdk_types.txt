@@ -1,0 +1,1 @@
+# SDKv2 types removed without a Framework replacement, skipped by check_migration_tests.sh. Format: <resource|data> <type>
