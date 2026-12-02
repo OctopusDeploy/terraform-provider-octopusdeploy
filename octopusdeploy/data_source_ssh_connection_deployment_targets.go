@@ -45,7 +45,7 @@ func dataSourceSSHConnectionDeploymentTargetsRead(ctx context.Context, d *schema
 
 	flattenedSSHConnectionDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedSSHConnectionDeploymentTargets = append(flattenedSSHConnectionDeploymentTargets, flattenSSHConnectionDeploymentTarget(deploymentTarget))
+		flattenedSSHConnectionDeploymentTargets = append(flattenedSSHConnectionDeploymentTargets, keepDataSchemaKeys(flattenSSHConnectionDeploymentTarget(deploymentTarget), getSSHConnectionDeploymentTargetDataSchema(), "ssh_connection_deployment_targets"))
 	}
 
 	d.Set("ssh_connection_deployment_targets", flattenedSSHConnectionDeploymentTargets)

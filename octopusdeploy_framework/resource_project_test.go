@@ -184,7 +184,6 @@ func testAccProjectCheckExists() resource.TestCheckFunc {
 }
 
 func TestAccProjectWithTags(t *testing.T) {
-	t.Skip("Skipping - canonical tag name handling needs investigation")
 
 	lifecycleLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	lifecycleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -233,7 +232,7 @@ func testAccProjectWithTags(lifecycleLocalName, lifecycleName, projectGroupLocal
 		`resource "octopusdeploy_tag_set" "%s" {
 			name        = "%s"
 			description = "Tag set for project testing"
-			scopes      = ["Tenant"]
+			scopes      = ["Project"]
 		}
 
 		resource "octopusdeploy_tag" "%s" {

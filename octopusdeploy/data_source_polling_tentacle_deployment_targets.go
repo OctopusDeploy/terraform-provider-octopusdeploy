@@ -45,7 +45,7 @@ func dataSourcePollingTentacleDeploymentTargetsRead(ctx context.Context, d *sche
 
 	flattenedPollingTentacleDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedPollingTentacleDeploymentTargets = append(flattenedPollingTentacleDeploymentTargets, flattenPollingTentacleDeploymentTarget(deploymentTarget))
+		flattenedPollingTentacleDeploymentTargets = append(flattenedPollingTentacleDeploymentTargets, keepDataSchemaKeys(flattenPollingTentacleDeploymentTarget(deploymentTarget), getPollingTentacleDeploymentTargetDataSchema(), "polling_tentacle_deployment_targets"))
 	}
 
 	d.Set("polling_tentacle_deployment_targets", flattenedPollingTentacleDeploymentTargets)

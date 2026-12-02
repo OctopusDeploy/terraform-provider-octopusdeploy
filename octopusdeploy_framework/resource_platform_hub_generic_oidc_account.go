@@ -6,6 +6,7 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -169,7 +170,7 @@ func expandPlatformHubGenericOidcAccount(ctx context.Context, model *schemas.Pla
 	if !model.Description.IsNull() {
 		account.SetDescription(model.Description.ValueString())
 	}
-	if !model.ExecutionSubjectKeys.IsNull() {
+	if !model.ExecutionSubjectKeys.IsNull() && !model.ExecutionSubjectKeys.IsUnknown() {
 		var executionSubjectKeys []string
 		diags.Append(model.ExecutionSubjectKeys.ElementsAs(ctx, &executionSubjectKeys, false)...)
 		if !diags.HasError() {
@@ -201,6 +202,8 @@ func setPlatformHubGenericOidcAccount(ctx context.Context, model *schemas.Platfo
 	if account.ExecutionSubjectKeys != nil {
 		executionSubjectKeys, _ := types.SetValueFrom(ctx, types.StringType, account.ExecutionSubjectKeys)
 		model.ExecutionSubjectKeys = executionSubjectKeys
+	} else if model.ExecutionSubjectKeys.IsUnknown() {
+		model.ExecutionSubjectKeys = types.SetValueMust(types.StringType, []attr.Value{})
 	}
 
 	if account.Audience != "" {

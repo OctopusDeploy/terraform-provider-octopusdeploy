@@ -48,6 +48,12 @@ func TestAccOctopusDeployNuGetFeedBasic(t *testing.T) {
 				),
 				Config: testAccNuGetFeed(localName, updatedName, feedURI, username, password, isEnhancedMode),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

@@ -56,6 +56,10 @@ func expandAzureOpenIDConnectAccount(d *schema.ResourceData) *accounts.AzureOIDC
 		account.TenantIDs = getSliceFromTerraformTypeList(v)
 	}
 
+	if v, ok := d.GetOk("audience"); ok {
+		account.Audience = v.(string)
+	}
+
 	if v, ok := d.GetOk("execution_subject_keys"); ok {
 		account.DeploymentSubjectKeys = getSliceFromTerraformTypeList(v)
 	}

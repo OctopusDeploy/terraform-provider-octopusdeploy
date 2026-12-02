@@ -45,7 +45,7 @@ func dataSourceAzureWebAppDeploymentTargetsRead(ctx context.Context, d *schema.R
 
 	flattenedAzureWebAppDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedAzureWebAppDeploymentTargets = append(flattenedAzureWebAppDeploymentTargets, flattenAzureWebAppDeploymentTarget(deploymentTarget))
+		flattenedAzureWebAppDeploymentTargets = append(flattenedAzureWebAppDeploymentTargets, keepDataSchemaKeys(flattenAzureWebAppDeploymentTarget(deploymentTarget), getAzureWebAppDeploymentTargetDataSchema(), "azure_web_app_deployment_targets"))
 	}
 
 	d.Set("azure_web_app_deployment_targets", flattenedAzureWebAppDeploymentTargets)

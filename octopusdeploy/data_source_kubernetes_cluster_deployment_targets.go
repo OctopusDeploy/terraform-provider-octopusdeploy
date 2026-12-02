@@ -45,7 +45,7 @@ func dataSourceKubernetesClusterDeploymentTargetsRead(ctx context.Context, d *sc
 
 	flattenedKubernetesClusterDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedKubernetesClusterDeploymentTargets = append(flattenedKubernetesClusterDeploymentTargets, flattenKubernetesClusterDeploymentTarget(deploymentTarget))
+		flattenedKubernetesClusterDeploymentTargets = append(flattenedKubernetesClusterDeploymentTargets, keepDataSchemaKeys(flattenKubernetesClusterDeploymentTarget(deploymentTarget), getKubernetesClusterDeploymentTargetDataSchema(), "kubernetes_cluster_deployment_targets"))
 	}
 
 	d.Set("kubernetes_cluster_deployment_targets", flattenedKubernetesClusterDeploymentTargets)

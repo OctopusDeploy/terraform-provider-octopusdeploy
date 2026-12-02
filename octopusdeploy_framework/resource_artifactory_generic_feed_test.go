@@ -36,6 +36,12 @@ func TestAccOctopusDeployArtifactoryGenericFeed(t *testing.T) {
 				),
 				Config: testArtifactoryGenericFeedBasic(localName, feedURI, name, username, password, repository, layoutRegex),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

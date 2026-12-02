@@ -59,7 +59,7 @@ func flattenProjectScheduledTrigger(projectScheduledTrigger *triggers.ProjectTri
 		flattenedProjectScheduledTrigger["once_daily_schedule"] = []map[string]interface{}{
 			{
 				"start_time":   onceDailyScheduleFilter.Start.Format(filters.RFC3339NanoNoZone),
-				"days_of_week": onceDailyScheduleFilter.Days,
+				"days_of_week": flattenWeekdays(onceDailyScheduleFilter.Days),
 			},
 		}
 		flattenedProjectScheduledTrigger["timezone"] = onceDailyScheduleFilter.TimeZone
@@ -73,7 +73,7 @@ func flattenProjectScheduledTrigger(projectScheduledTrigger *triggers.ProjectTri
 				"minute_interval": continuousDailyScheduleFilter.MinuteInterval,
 				"run_after":       continuousDailyScheduleFilter.RunAfter.Format(filters.RFC3339NanoNoZone),
 				"run_until":       continuousDailyScheduleFilter.RunUntil.Format(filters.RFC3339NanoNoZone),
-				"days_of_week":    continuousDailyScheduleFilter.Days,
+				"days_of_week":    flattenWeekdays(continuousDailyScheduleFilter.Days),
 			},
 		}
 		flattenedProjectScheduledTrigger["timezone"] = continuousDailyScheduleFilter.TimeZone
@@ -531,4 +531,14 @@ func getCronExpressionScheduleSchema() map[string]*schema.Schema {
 			Type:        schema.TypeString,
 		},
 	}
+}
+
+// flattenWeekdays converts weekdays to their names. The schema is a list of strings, and setting
+// []filters.Weekday directly panicked.
+func flattenWeekdays(days []filters.Weekday) []string {
+	names := make([]string, len(days))
+	for i, day := range days {
+		names[i] = day.String()
+	}
+	return names
 }

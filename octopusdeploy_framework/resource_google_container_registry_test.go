@@ -51,6 +51,12 @@ func TestAccOctopusDeployGoogleFeed(t *testing.T) {
 				Config: testGoogleFeedBasic(updateData, localName),
 				Check:  testAssertGoogleFeedAttributes(updateData, prefix),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password", "api_version"}, // the server clears api_version when feed_uri changes
+			},
 		},
 	})
 }

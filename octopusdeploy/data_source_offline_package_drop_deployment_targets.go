@@ -45,7 +45,7 @@ func dataSourceOfflinePackageDropDeploymentTargetsRead(ctx context.Context, d *s
 
 	flattenedOfflinePackageDropDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedOfflinePackageDropDeploymentTargets = append(flattenedOfflinePackageDropDeploymentTargets, flattenOfflinePackageDropDeploymentTarget(deploymentTarget))
+		flattenedOfflinePackageDropDeploymentTargets = append(flattenedOfflinePackageDropDeploymentTargets, keepDataSchemaKeys(flattenOfflinePackageDropDeploymentTarget(deploymentTarget), getOfflinePackageDropDeploymentTargetDataSchema(), "offline_package_drop_deployment_targets"))
 	}
 
 	d.Set("offline_package_drop_deployment_targets", flattenedOfflinePackageDropDeploymentTargets)

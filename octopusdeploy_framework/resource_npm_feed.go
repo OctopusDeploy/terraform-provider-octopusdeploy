@@ -156,9 +156,13 @@ func createNpmResourceFromData(data *schemas.NpmFeedTypeResourceModel) (*feeds.N
 		feed.PackageAcquisitionLocationOptions = packageAcquisitionLocationOptions
 	}
 
+	// The client's feed struct shadows Username and Password: feeds.Add sends the outer fields, while
+	// feeds.Update and reads use the embedded ones, so set both.
 	feed.Password = core.NewSensitiveValue(data.Password.ValueString())
+	feed.SetPassword(feed.Password)
 	feed.SpaceID = data.SpaceID.ValueString()
 	feed.Username = data.Username.ValueString()
+	feed.SetUsername(feed.Username)
 
 	return feed, nil
 }
@@ -169,8 +173,8 @@ func updateDataFromNpmFeed(data *schemas.NpmFeedTypeResourceModel, spaceId strin
 	data.FeedUri = types.StringValue(feed.FeedURI)
 	data.Name = types.StringValue(feed.Name)
 	data.SpaceID = types.StringValue(spaceId)
-	if feed.Username != "" {
-		data.Username = types.StringValue(feed.Username)
+	if feed.GetUsername() != "" {
+		data.Username = types.StringValue(feed.GetUsername())
 	}
 
 	if feed.PackageAcquisitionLocationOptions != nil {

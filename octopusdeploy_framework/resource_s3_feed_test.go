@@ -54,6 +54,12 @@ func TestAccOctopusDeployS3Feed(t *testing.T) {
 				Config: testS3FeedWithoutKeys(withoutKeysData, localName),
 				Check:  testAssertS3FeedWithoutKeysAttributes(withoutKeysData, prefix),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }

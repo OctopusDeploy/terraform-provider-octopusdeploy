@@ -10,7 +10,6 @@ import (
 )
 
 func TestAccOctopusDeployGcsStorageFeed(t *testing.T) {
-	t.Skip("Skipping until server is updated with GCS storage feed support")
 
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_gcs_storage_feed." + localName
@@ -37,12 +36,17 @@ func TestAccOctopusDeployGcsStorageFeed(t *testing.T) {
 				),
 				Config: testGcsStorageFeedBasic(localName, downloadAttempts, downloadRetryBackoffSeconds, name, project, serviceAccountKey),
 			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"password", "service_account_json_key"},
+			},
 		},
 	})
 }
 
 func TestAccOctopusDeployGcsStorageFeedWithOIDC(t *testing.T) {
-	t.Skip("Skipping until server is updated with GCS storage feed support")
 
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_gcs_storage_feed." + localName

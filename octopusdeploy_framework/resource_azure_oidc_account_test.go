@@ -217,3 +217,50 @@ func testAccAzureOIDCAccountImportStateIdFunc(resourceName string) resource.Impo
 		return rs.Primary.ID, nil
 	}
 }
+
+// Regression test: a custom audience was never sent on create, so the server's default replaced it.
+func TestAccOctopusDeployAzureOIDCAccountCustomAudience(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_azure_openid_connect." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	audience := "api://" + acctest.RandStringFromCharSet(12, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAzureOIDCAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: providerSpaceConfig(space.ID) + fmt.Sprintf(`resource "octopusdeploy_azure_openid_connect" "%s" {
+					name            = "%s"
+					application_id  = "%s"
+					tenant_id       = "%s"
+					subscription_id = "%s"
+					space_id        = "%s"
+					audience        = "%s"
+				}`, localName, name, uuid.New().String(), uuid.New().String(), uuid.New().String(), space.ID, audience),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "audience", audience),
+					func(s *terraform.State) error {
+						rs := s.RootModule().Resources[prefix]
+						account, err := accounts.GetByID(octoClient, rs.Primary.Attributes["space_id"], rs.Primary.ID)
+						if err != nil {
+							return err
+						}
+						if got := account.(*accounts.AzureOIDCAccount).Audience; got != audience {
+							return fmt.Errorf("audience on the server = %q, want %q", got, audience)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: testAccAzureOIDCAccountImportStateIdFunc(prefix),
+			},
+		},
+	})
+}

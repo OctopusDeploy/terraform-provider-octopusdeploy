@@ -107,6 +107,7 @@ func getAmazonWebServicesOpenIDConnectAccountSchema() map[string]*schema.Schema 
 			Description: "The duration, in seconds, of the role session.",
 			Required:    false,
 			Optional:    true,
+			Computed:    true,
 			Type:        schema.TypeInt,
 		},
 		"custom_claims": {
@@ -125,7 +126,10 @@ func setAmazonWebServicesOpenIDConnectAccount(ctx context.Context, d *schema.Res
 	d.Set("space_id", account.GetSpaceID())
 	d.Set("tenanted_deployment_participation", account.GetTenantedDeploymentMode())
 	d.Set("role_arn", account.RoleArn)
-	d.Set("session_duration", account.SessionDuration)
+	// The schema is an int but the client models SessionDuration as a string; setting the string panicked.
+	if sessionDuration, err := strconv.Atoi(account.SessionDuration); err == nil {
+		d.Set("session_duration", sessionDuration)
+	}
 
 	if err := d.Set("environments", account.GetEnvironmentIDs()); err != nil {
 		return fmt.Errorf("error setting environments: %s", err)

@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/tenants"
 	"sort"
 	"testing"
 
@@ -13,7 +14,6 @@ import (
 )
 
 func TestTenantResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	t.Skip("Skipping due to tag_set sort_order inconsistency issue")
 
 	// override the path to check for terraformrc file and test against the real 0.21.1 version
 	useRegistryProviders(t)
@@ -66,7 +66,7 @@ resource "octopusdeploy_tag_set" "tagset_tag1" {
   space_id    = "%s"
   name        = "tag1"
   description = "Test tagset"
-  sort_order  = 0
+  sort_order  = 1 # 0 on create makes the server assign its own sort order
 }
 
 resource "octopusdeploy_tag" "tag_a" {
@@ -97,7 +97,7 @@ resource "octopusdeploy_tenant" "tenant1" {
 func testTenantResourceUpdated(t *testing.T, spaceID, name string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		tenantId := s.RootModule().Resources["octopusdeploy_tenant.tenant1"].Primary.ID
-		tenant, err := octoClient.Tenants.GetByID(tenantId)
+		tenant, err := tenants.GetByID(octoClient, spaceID, tenantId)
 		if err != nil {
 			return fmt.Errorf("failed to retrieve tenant by ID: %s", err)
 		}

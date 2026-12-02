@@ -45,7 +45,7 @@ func dataSourceListeningTentacleDeploymentTargetsRead(ctx context.Context, d *sc
 
 	flattenedListeningTentacleDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedListeningTentacleDeploymentTargets = append(flattenedListeningTentacleDeploymentTargets, flattenListeningTentacleDeploymentTarget(deploymentTarget))
+		flattenedListeningTentacleDeploymentTargets = append(flattenedListeningTentacleDeploymentTargets, keepDataSchemaKeys(flattenListeningTentacleDeploymentTarget(deploymentTarget), getListeningTentacleDeploymentTargetDataSchema(), "listening_tentacle_deployment_targets"))
 	}
 
 	d.Set("listening_tentacle_deployment_targets", flattenedListeningTentacleDeploymentTargets)

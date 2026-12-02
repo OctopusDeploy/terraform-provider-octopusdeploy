@@ -44,7 +44,7 @@ func dataSourceAzureCloudServiceDeploymentTargetsRead(ctx context.Context, d *sc
 
 	flattenedAzureCloudServiceDeploymentTargets := []interface{}{}
 	for _, deploymentTarget := range existingDeploymentTargets.Items {
-		flattenedAzureCloudServiceDeploymentTargets = append(flattenedAzureCloudServiceDeploymentTargets, flattenAzureCloudServiceDeploymentTarget(deploymentTarget))
+		flattenedAzureCloudServiceDeploymentTargets = append(flattenedAzureCloudServiceDeploymentTargets, keepDataSchemaKeys(flattenAzureCloudServiceDeploymentTarget(deploymentTarget), getAzureCloudServiceDeploymentTargetDataSchema(), "azure_cloud_service_deployment_targets"))
 	}
 
 	d.Set("azure_cloud_service_deployment_targets", flattenedAzureCloudServiceDeploymentTargets)
