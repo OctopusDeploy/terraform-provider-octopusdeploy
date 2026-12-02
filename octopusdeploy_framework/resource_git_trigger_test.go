@@ -89,6 +89,13 @@ func TestAccOctopusDeployGitTrigger(t *testing.T) {
 				),
 			},
 			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// Read leaves the description alone, as reading it back would show a lasting diff after clearing it.
+				ImportStateVerifyIgnore: []string{"description"},
+			},
+			{
 				// Leaving out is_disabled resets it, and the path lists can be emptied.
 				Config: testAccGitTriggerConfig(space, localName, minimal),
 				Check: resource.ComposeTestCheckFunc(
