@@ -13,9 +13,9 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 )
 
 var _ resource.Resource = &projectResource{}
@@ -315,7 +315,8 @@ func (r *projectResource) updateStateWithDeploymentSettings(project *projects.Pr
 
 	deploymentSettings, err := r.Client.Deployments.GetDeploymentSettings(project, gitRef)
 	if err != nil {
-		return diag.FromErr(fmt.Errorf("error reading deployment settings: %w", err))
+		diags.AddError("error reading deployment settings", err.Error())
+		return diags
 	}
 
 	// Update the state with the deployment settings

@@ -1,67 +1,23 @@
 package octopusdeploy_framework
 
 import (
-	"context"
-	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy"
-	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
-	"github.com/hashicorp/terraform-plugin-mux/tf5to6server"
-	"github.com/hashicorp/terraform-plugin-mux/tf6muxserver"
-	"log"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
 func ProtoV6ProviderFactories() map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){
-		"octopusdeploy": func() (tfprotov6.ProviderServer, error) {
-			ctx := context.Background()
-
-			upgradedSdkServer, err := tf5to6server.UpgradeServer(
-				ctx,
-				octopusdeploy.Provider().GRPCProvider)
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			if err != nil {
-				log.Fatal(err)
-			}
-			providers := []func() tfprotov6.ProviderServer{
-				func() tfprotov6.ProviderServer {
-					return upgradedSdkServer
-				},
-				providerserver.NewProtocol6(NewOctopusDeployFrameworkProvider()),
-			}
-
-			return tf6muxserver.NewMuxServer(context.Background(), providers...)
-		},
+		"octopusdeploy": providerserver.NewProtocol6WithError(NewOctopusDeployFrameworkProvider()),
 	}
 }
 
 func ProtoV6ProviderFactoriesWithFeatureToggleOverrides(overrides map[string]bool) map[string]func() (tfprotov6.ProviderServer, error) {
 	return map[string]func() (tfprotov6.ProviderServer, error){
-		"octopusdeploy": func() (tfprotov6.ProviderServer, error) {
-			ctx := context.Background()
-
-			upgradedSdkServer, err := tf5to6server.UpgradeServer(
-				ctx,
-				octopusdeploy.Provider().GRPCProvider)
-			if err != nil {
-				log.Fatal(err)
-			}
-
-			providers := []func() tfprotov6.ProviderServer{
-				func() tfprotov6.ProviderServer {
-					return upgradedSdkServer
-				},
-				providerserver.NewProtocol6(newTestOctopusDeployFrameworkProvider(overrides)),
-			}
-
-			return tf6muxserver.NewMuxServer(context.Background(), providers...)
-		},
+		"octopusdeploy": providerserver.NewProtocol6WithError(newTestOctopusDeployFrameworkProvider(overrides)),
 	}
 }
 
