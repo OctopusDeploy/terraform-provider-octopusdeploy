@@ -72,9 +72,8 @@ func TestAccTenantProjectVariableBasic(t *testing.T) {
 func testAccTenantProjectVariable(lifecycleLocalName string, lifecycleName string, projectGroupLocalName string, projectGroupName string, projectLocalName string, projectName string, projectDescription string, primaryEnvironmentLocalName string, primaryEnvironmentName string, secondaryEnvironmentLocalName string, secondaryEnvironmentName string, tenantLocalName string, tenantName string, tenantDescription string, primaryLocalName string, primaryValue string, secondaryLocalName string, secondaryValue string) string {
 	allowDynamicInfrastructure := false
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	// Each environment must use a distinct sort_order; the server reassigns
-	// duplicate sort_order values, which would produce an inconsistent plan result.
-	primarySortOrder := acctest.RandIntRange(0, 10)
+	// Start at 1: on create the server treats a sort_order of 0 as unset and assigns its own.
+	primarySortOrder := acctest.RandIntRange(1, 10)
 	secondarySortOrder := primarySortOrder + 1
 	useGuidedFailure := false
 
@@ -364,8 +363,7 @@ func TestAccTenantProjectVariableMigration(t *testing.T) {
 func testAccTenantProjectVariableMigrationV1(lifecycleLocalName, lifecycleName, projectGroupLocalName, projectGroupName, projectLocalName, projectName, env1LocalName, env1Name, env2LocalName, env2Name, tenantLocalName, tenantName, localName, value string) string {
 	allowDynamicInfrastructure := false
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	// Each environment must use a distinct sort_order; the server reassigns
-	// duplicate sort_order values, which would produce an inconsistent plan result.
+	// Start at 1: on create the server treats a sort_order of 0 as unset and assigns its own.
 	sortOrder := acctest.RandIntRange(1, 10)
 	useGuidedFailure := false
 
@@ -414,8 +412,7 @@ func testAccTenantProjectVariableMigrationV1(lifecycleLocalName, lifecycleName, 
 func testAccTenantProjectVariableMigrationV2(lifecycleLocalName, lifecycleName, projectGroupLocalName, projectGroupName, projectLocalName, projectName, env1LocalName, env1Name, env2LocalName, env2Name, tenantLocalName, tenantName, localName, value string) string {
 	allowDynamicInfrastructure := false
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	// Each environment must use a distinct sort_order; the server reassigns
-	// duplicate sort_order values, which would produce an inconsistent plan result.
+	// Start at 1: on create the server treats a sort_order of 0 as unset and assigns its own.
 	sortOrder := acctest.RandIntRange(1, 10)
 	useGuidedFailure := false
 
@@ -517,8 +514,7 @@ func TestAccTenantProjectVariableWithScope(t *testing.T) {
 func testAccTenantProjectVariableWithScope(lifecycleLocalName, lifecycleName, projectGroupLocalName, projectGroupName, projectLocalName, projectName, env1LocalName, env1Name, env2LocalName, env2Name, tenantLocalName, tenantName, variableLocalName, value string) string {
 	allowDynamicInfrastructure := false
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	// Each environment must use a distinct sort_order; the server reassigns
-	// duplicate sort_order values, which would produce an inconsistent plan result.
+	// Start at 1: on create the server treats a sort_order of 0 as unset and assigns its own.
 	sortOrder := acctest.RandIntRange(1, 10)
 	useGuidedFailure := false
 
@@ -796,7 +792,7 @@ func testAccTenantProjectVariableImportV1(lifecycleLocalName string, lifecycleNa
 func testAccTenantProjectVariableImportV1Dependencies(lifecycleLocalName string, lifecycleName string, projectGroupLocalName string, projectGroupName string, projectLocalName string, projectName string, environmentLocalName string, environmentName string, tenantLocalName string, tenantName string) string {
 	return testAccLifecycle(lifecycleLocalName, lifecycleName) + "\n" +
 		testAccProjectGroup(projectGroupLocalName, projectGroupName) + "\n" +
-		testAccEnvironment(environmentLocalName, environmentName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), false, acctest.RandIntRange(0, 10), false) + "\n" +
+		testAccEnvironment(environmentLocalName, environmentName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), false, acctest.RandIntRange(1, 10), false) + "\n" +
 		fmt.Sprintf(`resource "octopusdeploy_project" "%s" {
 		lifecycle_id     = octopusdeploy_lifecycle.%s.id
 		name             = "%s"

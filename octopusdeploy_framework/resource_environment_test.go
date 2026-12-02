@@ -19,7 +19,7 @@ func TestAccOctopusDeployEnvironmentBasic(t *testing.T) {
 	allowDynamicInfrastructure := false
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	sortOrder := acctest.RandIntRange(0, 10)
+	sortOrder := acctest.RandIntRange(1, 10) // 0 on create means "server assigns"
 	useGuidedFailure := false
 
 	resource.Test(t, resource.TestCase{
@@ -48,7 +48,7 @@ func TestAccOctopusDeployEnvironmentMinimum(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := "octopusdeploy_environment." + localName
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	sortOrder := acctest.RandIntRange(0, 10)
+	sortOrder := acctest.RandIntRange(1, 10) // 0 on create means "server assigns"
 	useGuidedFailure := false
 
 	resource.Test(t, resource.TestCase{
