@@ -61,7 +61,6 @@ func (r *staticWorkerPoolResource) Create(ctx context.Context, req resource.Crea
 
 	flattenWorkerPool(&plan, staticWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Created(ctx, "static worker pool", plan.ID.ValueString())
 }
@@ -89,15 +88,8 @@ func (r *staticWorkerPoolResource) Read(ctx context.Context, req resource.ReadRe
 		return
 	}
 
-	sdkState, diags := isSdkWrittenState(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if sdkState {
-		normaliseSdkWorkerPoolState(&state)
-	}
-
 	flattenWorkerPool(&state, staticWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Read(ctx, "static worker pool", state.ID.ValueString())
 }
@@ -130,7 +122,6 @@ func (r *staticWorkerPoolResource) Update(ctx context.Context, req resource.Upda
 
 	flattenWorkerPool(&plan, staticWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Updated(ctx, "static worker pool", plan.ID.ValueString())
 }
@@ -156,12 +147,9 @@ func (r *staticWorkerPoolResource) ImportState(ctx context.Context, req resource
 	importWorkerPoolState(ctx, req, resp)
 }
 
-// importWorkerPoolState imports a worker pool by ID. is_default starts out known, so it holds the server's value after
-// import, as it did with the SDK.
+// importWorkerPoolState imports a worker pool by ID.
 func importWorkerPoolState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("is_default"), types.BoolValue(false))...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 }
 
 // expandWorkerPool copies the planned attributes onto a worker pool, as the SDK resource did.
@@ -173,20 +161,13 @@ func expandWorkerPool(plan *schemas.WorkerPoolResourceModel, workerPool workerpo
 	workerPool.SetSpaceID(plan.SpaceID.ValueString())
 }
 
-// flattenWorkerPool copies a worker pool from the API onto the model. The model holds the plan or prior state, which
-// decides whether an unconfigured optional attribute stays null.
+// flattenWorkerPool copies a worker pool from the API onto the model.
 func flattenWorkerPool(model *schemas.WorkerPoolResourceModel, workerPool workerpools.IWorkerPool) {
 	model.ID = types.StringValue(workerPool.GetID())
 	model.CanAddWorkers = types.BoolValue(workerPool.GetCanAddWorkers())
-	model.Description = optionalString(workerPool.GetDescription(), model.Description)
-	model.IsDefault = optionalBool(workerPool.GetIsDefault(), model.IsDefault)
+	model.Description = types.StringValue(workerPool.GetDescription())
+	model.IsDefault = types.BoolValue(workerPool.GetIsDefault())
 	model.Name = types.StringValue(workerPool.GetName())
 	model.SortOrder = types.Int64Value(int64(workerPool.GetSortOrder()))
 	model.SpaceID = types.StringValue(workerPool.GetSpaceID())
-}
-
-// normaliseSdkWorkerPoolState treats the zero values the SDK stored for unconfigured attributes as null.
-func normaliseSdkWorkerPoolState(state *schemas.WorkerPoolResourceModel) {
-	state.Description = nullIfZeroString(state.Description)
-	state.IsDefault = nullIfZeroBool(state.IsDefault)
 }

@@ -58,7 +58,6 @@ func (r *userRoleResource) Create(ctx context.Context, req resource.CreateReques
 
 	flattenPlannedUserRole(&plan, created)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Created(ctx, "user role", plan.ID.ValueString())
 }
@@ -80,15 +79,8 @@ func (r *userRoleResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	sdkState, diags := isSdkWrittenState(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if sdkState {
-		state.Description = nullIfZeroString(state.Description)
-	}
-
 	flattenUserRole(&state, userRole)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Read(ctx, "user role", state.ID.ValueString())
 }
@@ -118,7 +110,6 @@ func (r *userRoleResource) Update(ctx context.Context, req resource.UpdateReques
 
 	flattenPlannedUserRole(&plan, updated)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Updated(ctx, "user role", plan.ID.ValueString())
 }
@@ -142,7 +133,6 @@ func (r *userRoleResource) Delete(ctx context.Context, req resource.DeleteReques
 
 func (r *userRoleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 }
 
 // expandUserRole builds the user role to send from the plan, as the SDK resource did: unset permissions are sent as
@@ -202,16 +192,15 @@ func flattenPlannedUserRole(plan *schemas.UserRoleResourceModel, userRole *userr
 	}
 }
 
-// flattenUserRole copies a user role from the API onto the model. The model holds the plan or prior state, which
-// decides whether an unconfigured optional attribute stays null.
+// flattenUserRole copies a user role from the API onto the model.
 func flattenUserRole(model *schemas.UserRoleResourceModel, userRole *userroles.UserRole) {
 	model.ID = types.StringValue(userRole.GetID())
 	model.CanBeDeleted = types.BoolValue(userRole.CanBeDeleted)
-	model.Description = optionalString(userRole.Description, model.Description)
-	model.GrantedSpacePermissions = optionalStringSet(userRole.GrantedSpacePermissions, model.GrantedSpacePermissions)
-	model.GrantedSystemPermissions = optionalStringList(userRole.GrantedSystemPermissions, model.GrantedSystemPermissions)
+	model.Description = types.StringValue(userRole.Description)
+	model.GrantedSpacePermissions = types.SetValueMust(types.StringType, toStringValues(userRole.GrantedSpacePermissions))
+	model.GrantedSystemPermissions = stringList(userRole.GrantedSystemPermissions)
 	model.Name = types.StringValue(userRole.Name)
 	model.SpacePermissionDescriptions = stringList(userRole.SpacePermissionDescriptions)
-	model.SupportedRestrictions = optionalStringList(userRole.SupportedRestrictions, model.SupportedRestrictions)
+	model.SupportedRestrictions = stringList(userRole.SupportedRestrictions)
 	model.SystemPermissionDescriptions = stringList(userRole.SystemPermissionDescriptions)
 }

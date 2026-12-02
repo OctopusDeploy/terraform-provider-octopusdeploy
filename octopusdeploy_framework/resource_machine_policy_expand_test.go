@@ -127,7 +127,7 @@ func TestMachinePolicyFlattenRoundTripsThroughExpand(t *testing.T) {
 			original.HealthCheckInterval = testCase.interval
 			original.HealthCheckCron = testCase.cron
 
-			flattened := machinePolicyFlattener{emptyAsNull: true}.healthCheckPolicy(original)
+			flattened := flattenMachineHealthCheckPolicy(original)
 			element, ok := firstSetElement(flattened)
 			require.True(t, ok)
 

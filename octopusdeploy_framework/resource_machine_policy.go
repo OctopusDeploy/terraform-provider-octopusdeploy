@@ -147,7 +147,7 @@ func keepOmittedMachinePolicyBlocks(state *schemas.MachinePolicyResourceModel, p
 
 	// The client omits an empty description, so the server keeps the old one when it is removed. Terraform requires
 	// the applied value to match the plan; a later refresh reads the server's value, as the SDK did.
-	if plan.Description.IsNull() {
+	if plan.Description.ValueString() == "" {
 		state.Description = plan.Description
 	}
 }
@@ -161,7 +161,7 @@ func keepPlannedHealthCheckCron(state *schemas.MachinePolicyResourceModel, plan 
 		return
 	}
 	plannedCron, ok := planned["health_check_cron"].(types.String)
-	if !ok || plannedCron.IsNull() || plannedCron.IsUnknown() {
+	if !ok || plannedCron.IsNull() || plannedCron.IsUnknown() || plannedCron.ValueString() == "" {
 		return
 	}
 
@@ -170,7 +170,7 @@ func keepPlannedHealthCheckCron(state *schemas.MachinePolicyResourceModel, plan 
 		return
 	}
 	actualCron, _ := actual["health_check_cron"].(types.String)
-	if actualCron.IsNull() || actualCron.Equal(plannedCron) {
+	if actualCron.ValueString() == "" || actualCron.Equal(plannedCron) {
 		return
 	}
 
@@ -364,41 +364,19 @@ func expandMachinePackageCacheRetentionPolicy(attributes map[string]attr.Value) 
 	return machinePackageCacheRetentionPolicy
 }
 
-// machinePolicyFlattener turns a machine policy into Terraform values. The resource stores empty optional values as
-// null, because the SDK treated empty and unset alike; the data source keeps the zero values the SDK stored.
-type machinePolicyFlattener struct {
-	emptyAsNull bool
-}
-
-func (f machinePolicyFlattener) optionalString(s string) types.String {
-	if f.emptyAsNull {
-		return util.StringOrNull(s)
-	}
-	return types.StringValue(s)
-}
-
-func (f machinePolicyFlattener) optionalInt64(v int64) types.Int64 {
-	if f.emptyAsNull && v == 0 {
-		return types.Int64Null()
-	}
-	return types.Int64Value(v)
-}
-
 func flattenMachinePolicyResource(machinePolicy *machinepolicies.MachinePolicy) schemas.MachinePolicyResourceModel {
-	f := machinePolicyFlattener{emptyAsNull: true}
-
 	model := schemas.MachinePolicyResourceModel{
 		ConnectionConnectTimeout:           types.Int64Value(int64(machinePolicy.ConnectionConnectTimeout)),
 		ConnectionRetryCountLimit:          types.Int64Value(int64(machinePolicy.ConnectionRetryCountLimit)),
 		ConnectionRetrySleepInterval:       types.Int64Value(int64(machinePolicy.ConnectionRetrySleepInterval)),
 		ConnectionRetryTimeLimit:           types.Int64Value(int64(machinePolicy.ConnectionRetryTimeLimit)),
-		Description:                        f.optionalString(machinePolicy.Description),
+		Description:                        types.StringValue(machinePolicy.Description),
 		IsDefault:                          types.BoolValue(machinePolicy.IsDefault),
-		MachineCleanupPolicy:               f.cleanupPolicy(machinePolicy.MachineCleanupPolicy),
-		MachineConnectivityPolicy:          f.connectivityPolicy(machinePolicy.MachineConnectivityPolicy),
-		MachineHealthCheckPolicy:           f.healthCheckPolicy(machinePolicy.MachineHealthCheckPolicy),
-		MachineUpdatePolicy:                f.updatePolicy(machinePolicy.MachineUpdatePolicy),
-		MachinePackageCacheRetentionPolicy: f.packageCacheRetentionPolicy(machinePolicy.MachinePackageCacheRetentionPolicy),
+		MachineCleanupPolicy:               flattenMachineCleanupPolicy(machinePolicy.MachineCleanupPolicy),
+		MachineConnectivityPolicy:          flattenMachineConnectivityPolicy(machinePolicy.MachineConnectivityPolicy),
+		MachineHealthCheckPolicy:           flattenMachineHealthCheckPolicy(machinePolicy.MachineHealthCheckPolicy),
+		MachineUpdatePolicy:                flattenMachineUpdatePolicy(machinePolicy.MachineUpdatePolicy),
+		MachinePackageCacheRetentionPolicy: flattenMachinePackageCacheRetentionPolicy(machinePolicy.MachinePackageCacheRetentionPolicy),
 		Name:                               types.StringValue(machinePolicy.Name),
 		PollingRequestQueueTimeout:         types.Int64Value(int64(machinePolicy.PollingRequestQueueTimeout)),
 		SpaceID:                            types.StringValue(machinePolicy.SpaceID),
@@ -409,8 +387,6 @@ func flattenMachinePolicyResource(machinePolicy *machinepolicies.MachinePolicy) 
 }
 
 func flattenMachinePolicyDataSource(machinePolicy *machinepolicies.MachinePolicy) attr.Value {
-	f := machinePolicyFlattener{emptyAsNull: false}
-
 	return types.ObjectValueMust(schemas.MachinePolicyObjectType(), map[string]attr.Value{
 		"connection_connect_timeout":             types.Int64Value(int64(machinePolicy.ConnectionConnectTimeout)),
 		"connection_retry_count_limit":           types.Int64Value(int64(machinePolicy.ConnectionRetryCountLimit)),
@@ -419,11 +395,11 @@ func flattenMachinePolicyDataSource(machinePolicy *machinepolicies.MachinePolicy
 		"description":                            types.StringValue(machinePolicy.Description),
 		"id":                                     types.StringValue(machinePolicy.GetID()),
 		"is_default":                             types.BoolValue(machinePolicy.IsDefault),
-		"machine_cleanup_policy":                 f.cleanupPolicy(machinePolicy.MachineCleanupPolicy),
-		"machine_connectivity_policy":            f.connectivityPolicy(machinePolicy.MachineConnectivityPolicy),
-		"machine_health_check_policy":            f.healthCheckPolicy(machinePolicy.MachineHealthCheckPolicy),
-		"machine_update_policy":                  f.updatePolicy(machinePolicy.MachineUpdatePolicy),
-		"machine_package_cache_retention_policy": f.packageCacheRetentionPolicy(machinePolicy.MachinePackageCacheRetentionPolicy),
+		"machine_cleanup_policy":                 flattenMachineCleanupPolicy(machinePolicy.MachineCleanupPolicy),
+		"machine_connectivity_policy":            flattenMachineConnectivityPolicy(machinePolicy.MachineConnectivityPolicy),
+		"machine_health_check_policy":            flattenMachineHealthCheckPolicy(machinePolicy.MachineHealthCheckPolicy),
+		"machine_update_policy":                  flattenMachineUpdatePolicy(machinePolicy.MachineUpdatePolicy),
+		"machine_package_cache_retention_policy": flattenMachinePackageCacheRetentionPolicy(machinePolicy.MachinePackageCacheRetentionPolicy),
 		"name":                                   types.StringValue(machinePolicy.Name),
 		"polling_request_queue_timeout":          types.Int64Value(int64(machinePolicy.PollingRequestQueueTimeout)),
 		"space_id":                               types.StringValue(machinePolicy.SpaceID),
@@ -438,7 +414,7 @@ func singleElementSet(attributeTypes map[string]attr.Type, values map[string]att
 	return types.SetValueMust(objectType, []attr.Value{types.ObjectValueMust(attributeTypes, values)})
 }
 
-func (f machinePolicyFlattener) cleanupPolicy(policy *machinepolicies.MachineCleanupPolicy) types.Set {
+func flattenMachineCleanupPolicy(policy *machinepolicies.MachineCleanupPolicy) types.Set {
 	if policy == nil {
 		return singleElementSet(schemas.MachineCleanupPolicyObjectType(), nil)
 	}
@@ -449,7 +425,7 @@ func (f machinePolicyFlattener) cleanupPolicy(policy *machinepolicies.MachineCle
 	})
 }
 
-func (f machinePolicyFlattener) connectivityPolicy(policy *machinepolicies.MachineConnectivityPolicy) types.Set {
+func flattenMachineConnectivityPolicy(policy *machinepolicies.MachineConnectivityPolicy) types.Set {
 	if policy == nil {
 		return singleElementSet(schemas.MachineConnectivityPolicyObjectType(), nil)
 	}
@@ -459,22 +435,22 @@ func (f machinePolicyFlattener) connectivityPolicy(policy *machinepolicies.Machi
 	})
 }
 
-func (f machinePolicyFlattener) healthCheckPolicy(policy *machinepolicies.MachineHealthCheckPolicy) types.Set {
+func flattenMachineHealthCheckPolicy(policy *machinepolicies.MachineHealthCheckPolicy) types.Set {
 	if policy == nil {
 		return singleElementSet(schemas.MachineHealthCheckPolicyObjectType(), nil)
 	}
 
 	return singleElementSet(schemas.MachineHealthCheckPolicyObjectType(), map[string]attr.Value{
-		"bash_health_check_policy":       f.scriptPolicy(policy.BashHealthCheckPolicy),
-		"health_check_cron":              f.optionalString(policy.HealthCheckCron),
+		"bash_health_check_policy":       flattenMachineScriptPolicy(policy.BashHealthCheckPolicy),
+		"health_check_cron":              types.StringValue(policy.HealthCheckCron),
 		"health_check_cron_timezone":     types.StringValue(policy.HealthCheckCronTimezone),
 		"health_check_interval":          types.Int64Value(int64(policy.HealthCheckInterval)),
 		"health_check_type":              types.StringValue(policy.HealthCheckType),
-		"powershell_health_check_policy": f.scriptPolicy(policy.PowerShellHealthCheckPolicy),
+		"powershell_health_check_policy": flattenMachineScriptPolicy(policy.PowerShellHealthCheckPolicy),
 	})
 }
 
-func (f machinePolicyFlattener) scriptPolicy(policy *machinepolicies.MachineScriptPolicy) types.List {
+func flattenMachineScriptPolicy(policy *machinepolicies.MachineScriptPolicy) types.List {
 	objectType := types.ObjectType{AttrTypes: schemas.MachineScriptPolicyObjectType()}
 	if policy == nil {
 		return types.ListValueMust(objectType, []attr.Value{})
@@ -488,26 +464,26 @@ func (f machinePolicyFlattener) scriptPolicy(policy *machinepolicies.MachineScri
 	return types.ListValueMust(objectType, []attr.Value{
 		types.ObjectValueMust(schemas.MachineScriptPolicyObjectType(), map[string]attr.Value{
 			"run_type":    types.StringValue(policy.RunType),
-			"script_body": f.optionalString(scriptBody),
+			"script_body": types.StringValue(scriptBody),
 		}),
 	})
 }
 
-func (f machinePolicyFlattener) updatePolicy(policy *machinepolicies.MachineUpdatePolicy) types.Set {
+func flattenMachineUpdatePolicy(policy *machinepolicies.MachineUpdatePolicy) types.Set {
 	if policy == nil {
 		return singleElementSet(schemas.MachineUpdatePolicyObjectType(), nil)
 	}
 
 	return singleElementSet(schemas.MachineUpdatePolicyObjectType(), map[string]attr.Value{
 		"calamari_update_behavior":         types.StringValue(policy.CalamariUpdateBehavior),
-		"tentacle_update_account_id":       f.optionalString(policy.TentacleUpdateAccountID),
+		"tentacle_update_account_id":       types.StringValue(policy.TentacleUpdateAccountID),
 		"tentacle_update_behavior":         types.StringValue(policy.TentacleUpdateBehavior),
 		"kubernetes_agent_update_behavior": types.StringValue(policy.KubernetesAgentUpdateBehavior),
 	})
 }
 
-// packageCacheRetentionPolicy only reports the strategy for the Default strategy, like the SDK did.
-func (f machinePolicyFlattener) packageCacheRetentionPolicy(policy *machinepolicies.MachinePackageCacheRetentionPolicy) types.Set {
+// flattenMachinePackageCacheRetentionPolicy only reports the strategy for the Default strategy, like the SDK did.
+func flattenMachinePackageCacheRetentionPolicy(policy *machinepolicies.MachinePackageCacheRetentionPolicy) types.Set {
 	if policy == nil {
 		return singleElementSet(schemas.MachinePackageCacheRetentionPolicyObjectType(), nil)
 	}
@@ -515,18 +491,18 @@ func (f machinePolicyFlattener) packageCacheRetentionPolicy(policy *machinepolic
 	if policy.Strategy == "Default" {
 		return singleElementSet(schemas.MachinePackageCacheRetentionPolicyObjectType(), map[string]attr.Value{
 			"strategy":                     types.StringValue(policy.Strategy),
-			"quantity_of_packages_to_keep": f.optionalInt64(0),
-			"package_unit":                 f.optionalString(""),
-			"quantity_of_versions_to_keep": f.optionalInt64(0),
-			"version_unit":                 f.optionalString(""),
+			"quantity_of_packages_to_keep": types.Int64Value(0),
+			"package_unit":                 types.StringValue(""),
+			"quantity_of_versions_to_keep": types.Int64Value(0),
+			"version_unit":                 types.StringValue(""),
 		})
 	}
 
 	return singleElementSet(schemas.MachinePackageCacheRetentionPolicyObjectType(), map[string]attr.Value{
 		"strategy":                     types.StringValue(policy.Strategy),
-		"quantity_of_packages_to_keep": f.optionalInt64(int64(policy.QuantityOfPackagesToKeep)),
-		"package_unit":                 f.optionalString(policy.PackageUnit),
-		"quantity_of_versions_to_keep": f.optionalInt64(int64(policy.QuantityOfVersionsToKeep)),
-		"version_unit":                 f.optionalString(policy.VersionUnit),
+		"quantity_of_packages_to_keep": types.Int64Value(int64(policy.QuantityOfPackagesToKeep)),
+		"package_unit":                 types.StringValue(policy.PackageUnit),
+		"quantity_of_versions_to_keep": types.Int64Value(int64(policy.QuantityOfVersionsToKeep)),
+		"version_unit":                 types.StringValue(policy.VersionUnit),
 	})
 }

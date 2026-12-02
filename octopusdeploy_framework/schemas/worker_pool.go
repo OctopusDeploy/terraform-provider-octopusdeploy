@@ -4,6 +4,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -95,13 +96,12 @@ func getWorkerPoolResourceAttributes(resourceDescription string) map[string]reso
 				boolplanmodifier.UseStateForUnknown(),
 			},
 		},
-		"description": resourceSchema.StringAttribute{
-			Description: "The description of this " + resourceDescription + ".",
-			Optional:    true,
-		},
-		"id": GetIdResourceSchema(),
+		"description": GetDescriptionResourceSchema(resourceDescription),
+		"id":          GetIdResourceSchema(),
 		"is_default": resourceSchema.BoolAttribute{
 			Optional: true,
+			Computed: true,
+			Default:  booldefault.StaticBool(false),
 		},
 		"name": GetNameResourceSchema(true),
 		"sort_order": resourceSchema.Int64Attribute{

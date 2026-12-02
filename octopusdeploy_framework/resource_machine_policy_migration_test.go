@@ -14,25 +14,13 @@ func TestMachinePolicyResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := machinePolicyMigrationConfig(space.ID, name)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testAccMachinePolicyCheckDestroy,
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
-					},
-				},
-			},
-		},
+		Steps: upgradeAndRollbackSteps(t,
+			machinePolicyMigrationConfigWithDescription(space.ID, name, "Machine policy migration test"),
+			machinePolicyMigrationConfigWithDescription(space.ID, name, "Machine policy migration test, changed"),
+		),
 	})
 }
 
@@ -43,25 +31,30 @@ func TestMachinePolicyResourceWithoutBlocks_UpgradeFromSDK_ToPluginFramework(t *
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := testAccMachinePolicyBasic(localName, name, space.ID)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testAccMachinePolicyCheckDestroy,
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
-					},
-				},
-			},
-		},
+		Steps: upgradeAndRollbackSteps(t,
+			testAccMachinePolicyBasic(localName, name, space.ID),
+			testAccMachinePolicyBasic(localName, name+"renamed", space.ID),
+		),
+	})
+}
+
+// The SDK stored "" and 0 for optional attributes left out of the policy blocks. Setting them to those values must
+// plan no changes either.
+func TestMachinePolicyResourceWithZeroValues_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
+	useRegistryProviders(t)
+
+	space := NewTestSpace(t)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy: testAccMachinePolicyCheckDestroy,
+		Steps: upgradeAndRollbackSteps(t,
+			machinePolicyMigrationZeroValuesConfig(space.ID, name),
+			machinePolicyMigrationZeroValuesConfig(space.ID, name+"renamed"),
+		),
 	})
 }
 
@@ -70,25 +63,13 @@ func TestMachinePolicyResourceWithCron_UpgradeFromSDK_ToPluginFramework(t *testi
 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
-	config := machinePolicyMigrationCronConfig(space.ID, name)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testAccMachinePolicyCheckDestroy,
-		Steps: []resource.TestStep{
-			{
-				ExternalProviders: releasedProvider("1.22.1"),
-				Config:            config,
-			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   config,
-				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
-					},
-				},
-			},
-		},
+		Steps: upgradeAndRollbackSteps(t,
+			machinePolicyMigrationCronConfig(space.ID, name),
+			machinePolicyMigrationCronConfig(space.ID, name+"renamed"),
+		),
 	})
 }
 
@@ -147,6 +128,10 @@ resource "terraform_data" "default_machine_policies" {
 }
 
 func machinePolicyMigrationConfig(spaceID, name string) string {
+	return machinePolicyMigrationConfigWithDescription(spaceID, name, "Machine policy migration test")
+}
+
+func machinePolicyMigrationConfigWithDescription(spaceID, name, description string) string {
 	return providerSpaceConfig(spaceID) + fmt.Sprintf(`
 resource "octopusdeploy_username_password_account" "migration" {
   space_id = "%[1]s"
@@ -158,7 +143,7 @@ resource "octopusdeploy_username_password_account" "migration" {
 resource "octopusdeploy_machine_policy" "migration" {
   space_id                        = "%[1]s"
   name                            = "%[2]s"
-  description                     = "Machine policy migration test"
+  description                     = "%[3]s"
   connection_connect_timeout      = 120000000000
   connection_retry_count_limit    = 3
   connection_retry_sleep_interval = 2000000000
@@ -203,6 +188,42 @@ resource "octopusdeploy_machine_policy" "migration" {
     package_unit                 = "Items"
     quantity_of_versions_to_keep = 3
     version_unit                 = "Items"
+  }
+}
+`, spaceID, name, description)
+}
+
+// machinePolicyMigrationZeroValuesConfig sets the optional attributes the SDK stored zero values for to those values.
+// The unit attributes are left out: their validation rejects "".
+func machinePolicyMigrationZeroValuesConfig(spaceID, name string) string {
+	return providerSpaceConfig(spaceID) + fmt.Sprintf(`
+resource "octopusdeploy_machine_policy" "migration" {
+  space_id    = "%[1]s"
+  name        = "%[2]s"
+  description = ""
+
+  machine_health_check_policy {
+    health_check_cron = ""
+
+    bash_health_check_policy {
+      run_type    = "Inline"
+      script_body = ""
+    }
+
+    powershell_health_check_policy {
+      run_type    = "OnlyConnectivity"
+      script_body = ""
+    }
+  }
+
+  machine_update_policy {
+    tentacle_update_account_id = ""
+  }
+
+  machine_package_cache_retention_policy {
+    strategy                     = "Default"
+    quantity_of_packages_to_keep = 0
+    quantity_of_versions_to_keep = 0
   }
 }
 `, spaceID, name)

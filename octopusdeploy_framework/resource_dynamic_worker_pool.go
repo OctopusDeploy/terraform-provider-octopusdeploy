@@ -60,7 +60,6 @@ func (r *dynamicWorkerPoolResource) Create(ctx context.Context, req resource.Cre
 
 	flattenDynamicWorkerPool(&plan, dynamicWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Created(ctx, "dynamic worker pool", plan.ID.ValueString())
 }
@@ -88,15 +87,8 @@ func (r *dynamicWorkerPoolResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	sdkState, diags := isSdkWrittenState(ctx, req.Private)
-	resp.Diagnostics.Append(diags...)
-	if sdkState {
-		normaliseSdkWorkerPoolState(&state.WorkerPoolResourceModel)
-	}
-
 	flattenDynamicWorkerPool(&state, dynamicWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Read(ctx, "dynamic worker pool", state.ID.ValueString())
 }
@@ -129,7 +121,6 @@ func (r *dynamicWorkerPoolResource) Update(ctx context.Context, req resource.Upd
 
 	flattenDynamicWorkerPool(&plan, dynamicWorkerPool)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
-	resp.Diagnostics.Append(markFrameworkWrittenState(ctx, resp.Private)...)
 
 	util.Updated(ctx, "dynamic worker pool", plan.ID.ValueString())
 }

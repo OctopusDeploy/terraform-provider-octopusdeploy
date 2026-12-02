@@ -82,11 +82,8 @@ func (m MachinePolicySchema) GetResourceSchema() resourceSchema.Schema {
 				Computed:    true,
 				Default:     int64default.StaticInt64(int64(5 * time.Minute)),
 			},
-			"description": resourceSchema.StringAttribute{
-				Description: "The description of this machine policy.",
-				Optional:    true,
-			},
-			"id": GetIdResourceSchema(),
+			"description": GetDescriptionResourceSchema("machine policy"),
+			"id":          GetIdResourceSchema(),
 			"is_default": resourceSchema.BoolAttribute{
 				Computed: true,
 				PlanModifiers: []planmodifier.Bool{
@@ -141,9 +138,10 @@ func machinePolicySetBlock(attributes map[string]resourceSchema.Attribute, block
 // machinePolicyBlockDefaults plans one policy block the way the SDK did:
 //   - a block left out of the configuration keeps the value in state, or, on create, plans the policy the client
 //     sends by default (DefaultElement), which is what the server then returns;
-//   - an attribute left out of a configured block plans its SDK default (AttributeDefaults);
+//   - an attribute left out of a configured block plans its SDK default, or the zero value the SDK stored for it
+//     (AttributeDefaults);
 //   - a computed attribute left out of a configured block keeps its value in state (ComputedAttributes);
-//   - attributes left out of nested list blocks plan their SDK defaults (ListBlockDefaults).
+//   - attributes left out of nested list blocks plan their SDK defaults or zero values (ListBlockDefaults).
 //
 // Terraform trusts the provider's plan for set blocks, so planning values the configuration leaves out is accepted.
 type machinePolicyBlockDefaults struct {
@@ -278,12 +276,16 @@ func unknownValue(ctx context.Context, t attr.Type) attr.Value {
 	return value
 }
 
+func machineScriptPolicyAttributeDefaults() map[string]attr.Value {
+	return map[string]attr.Value{
+		"run_type":    types.StringValue("InheritFromDefault"),
+		"script_body": types.StringValue(""),
+	}
+}
+
 func machineScriptPolicyDefaultList() types.List {
 	return types.ListValueMust(types.ObjectType{AttrTypes: MachineScriptPolicyObjectType()}, []attr.Value{
-		types.ObjectValueMust(MachineScriptPolicyObjectType(), map[string]attr.Value{
-			"run_type":    types.StringValue("InheritFromDefault"),
-			"script_body": types.StringNull(),
-		}),
+		types.ObjectValueMust(MachineScriptPolicyObjectType(), machineScriptPolicyAttributeDefaults()),
 	})
 }
 
@@ -321,20 +323,21 @@ func machineHealthCheckPolicyBlockDefaults() machinePolicyBlockDefaults {
 		AttributeTypes: MachineHealthCheckPolicyObjectType(),
 		DefaultElement: map[string]attr.Value{
 			"bash_health_check_policy":       machineScriptPolicyDefaultList(),
-			"health_check_cron":              types.StringNull(),
+			"health_check_cron":              types.StringValue(""),
 			"health_check_cron_timezone":     types.StringValue("UTC"),
 			"health_check_interval":          types.Int64Value(int64(24 * time.Hour)),
 			"health_check_type":              types.StringValue("RunScript"),
 			"powershell_health_check_policy": machineScriptPolicyDefaultList(),
 		},
 		AttributeDefaults: map[string]attr.Value{
+			"health_check_cron":          types.StringValue(""),
 			"health_check_cron_timezone": types.StringValue("UTC"),
 			"health_check_interval":      types.Int64Value(int64(24 * time.Hour)),
 			"health_check_type":          types.StringValue("RunScript"),
 		},
 		ListBlockDefaults: map[string]map[string]attr.Value{
-			"bash_health_check_policy":       {"run_type": types.StringValue("InheritFromDefault")},
-			"powershell_health_check_policy": {"run_type": types.StringValue("InheritFromDefault")},
+			"bash_health_check_policy":       machineScriptPolicyAttributeDefaults(),
+			"powershell_health_check_policy": machineScriptPolicyAttributeDefaults(),
 		},
 		Adjust: func(config map[string]attr.Value, planned map[string]attr.Value) {
 			// A cron schedule is sent without an interval, and the server then reports an interval of zero.
@@ -351,10 +354,16 @@ func machinePackageCacheRetentionPolicyBlockDefaults() machinePolicyBlockDefault
 		AttributeTypes: MachinePackageCacheRetentionPolicyObjectType(),
 		DefaultElement: map[string]attr.Value{
 			"strategy":                     types.StringValue("Default"),
-			"quantity_of_packages_to_keep": types.Int64Null(),
-			"package_unit":                 types.StringNull(),
-			"quantity_of_versions_to_keep": types.Int64Null(),
-			"version_unit":                 types.StringNull(),
+			"quantity_of_packages_to_keep": types.Int64Value(0),
+			"package_unit":                 types.StringValue(""),
+			"quantity_of_versions_to_keep": types.Int64Value(0),
+			"version_unit":                 types.StringValue(""),
+		},
+		AttributeDefaults: map[string]attr.Value{
+			"quantity_of_packages_to_keep": types.Int64Value(0),
+			"package_unit":                 types.StringValue(""),
+			"quantity_of_versions_to_keep": types.Int64Value(0),
+			"version_unit":                 types.StringValue(""),
 		},
 	}
 }
@@ -364,12 +373,13 @@ func machineUpdatePolicyBlockDefaults() machinePolicyBlockDefaults {
 		AttributeTypes: MachineUpdatePolicyObjectType(),
 		DefaultElement: map[string]attr.Value{
 			"calamari_update_behavior":         types.StringValue("UpdateOnDeployment"),
-			"tentacle_update_account_id":       types.StringNull(),
+			"tentacle_update_account_id":       types.StringValue(""),
 			"tentacle_update_behavior":         types.StringValue("NeverUpdate"),
 			"kubernetes_agent_update_behavior": types.StringValue("Update"),
 		},
 		AttributeDefaults: map[string]attr.Value{
 			"calamari_update_behavior":         types.StringValue("UpdateOnDeployment"),
+			"tentacle_update_account_id":       types.StringValue(""),
 			"tentacle_update_behavior":         types.StringValue("NeverUpdate"),
 			"kubernetes_agent_update_behavior": types.StringValue("Update"),
 		},
@@ -420,6 +430,7 @@ func getMachineHealthCheckPolicyResourceAttributes() map[string]resourceSchema.A
 	return map[string]resourceSchema.Attribute{
 		"health_check_cron": resourceSchema.StringAttribute{
 			Optional: true,
+			Computed: true,
 		},
 		"health_check_cron_timezone": resourceSchema.StringAttribute{
 			Optional: true,
@@ -460,6 +471,7 @@ func getMachineScriptPolicyResourceBlock() resourceSchema.ListNestedBlock {
 				},
 				"script_body": resourceSchema.StringAttribute{
 					Optional: true,
+					Computed: true,
 				},
 			},
 		},
@@ -482,10 +494,12 @@ func getMachinePackageCacheRetentionPolicyResourceAttributes() map[string]resour
 		"quantity_of_packages_to_keep": resourceSchema.Int64Attribute{
 			Description: "The number of packages to keep.",
 			Optional:    true,
+			Computed:    true,
 		},
 		"package_unit": resourceSchema.StringAttribute{
 			Description: "The method of counting packages when applying the Quantities strategy.",
 			Optional:    true,
+			Computed:    true,
 			Validators: []validator.String{
 				stringvalidator.OneOf("Items"),
 			},
@@ -493,10 +507,12 @@ func getMachinePackageCacheRetentionPolicyResourceAttributes() map[string]resour
 		"quantity_of_versions_to_keep": resourceSchema.Int64Attribute{
 			Description: "The number of package versions to keep.",
 			Optional:    true,
+			Computed:    true,
 		},
 		"version_unit": resourceSchema.StringAttribute{
 			Description: "The method of counting package versions when applying the Quantities strategy.",
 			Optional:    true,
+			Computed:    true,
 			Validators: []validator.String{
 				stringvalidator.OneOf("Items"),
 			},
@@ -517,6 +533,7 @@ func getMachineUpdatePolicyResourceAttributes() map[string]resourceSchema.Attrib
 		"tentacle_update_account_id": resourceSchema.StringAttribute{
 			Description: "The Account ID to perform any Tentacle updates under.",
 			Optional:    true,
+			Computed:    true,
 		},
 		"tentacle_update_behavior": resourceSchema.StringAttribute{
 			Description: "The behaviour of how Tentacle machines are updated. Valid values are `NeverUpdate` and `Update`.",

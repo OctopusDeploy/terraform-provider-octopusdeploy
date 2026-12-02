@@ -5,8 +5,10 @@ import (
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setdefault"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -65,17 +67,18 @@ func (u UserRoleSchema) GetResourceSchema() resourceSchema.Schema {
 					boolplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"description": resourceSchema.StringAttribute{
-				Description: "The description of this user role.",
-				Optional:    true,
-			},
+			"description": GetDescriptionResourceSchema("user role"),
 			"granted_space_permissions": resourceSchema.SetAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
+				Computed:    true,
+				Default:     setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
 			},
 			"granted_system_permissions": resourceSchema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
+				Computed:    true,
+				Default:     listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
 			},
 			"id":   GetIdResourceSchema(),
 			"name": GetNameResourceSchema(true),
@@ -90,6 +93,8 @@ func (u UserRoleSchema) GetResourceSchema() resourceSchema.Schema {
 			"supported_restrictions": resourceSchema.ListAttribute{
 				ElementType: types.StringType,
 				Optional:    true,
+				Computed:    true,
+				Default:     listdefault.StaticValue(types.ListValueMust(types.StringType, []attr.Value{})),
 			},
 			"system_permission_descriptions": resourceSchema.ListAttribute{
 				ElementType: types.StringType,
