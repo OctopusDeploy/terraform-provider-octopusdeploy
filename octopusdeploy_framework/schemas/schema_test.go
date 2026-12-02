@@ -50,6 +50,7 @@ var testableSchemas = []EntitySchema{
 	UserRoleSchema{},
 	PollingSubscriptionIDSchema{},
 	TeamsSchema{},
+	ChannelsSchema{},
 }
 
 func TestDatasourceSchemaDefinitionIsUsingCorrectTypes(t *testing.T) {
