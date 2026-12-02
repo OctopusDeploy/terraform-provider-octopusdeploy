@@ -205,6 +205,7 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewPollingTentacleDeploymentTargetResource,
 		NewOfflinePackageDropDeploymentTargetResource,
 		NewSSHConnectionDeploymentTargetResource,
+		NewStaticWorkerPoolResource,
 	}
 }
 

@@ -29,7 +29,6 @@ func Provider() *schema.Provider {
 			"octopusdeploy_kubernetes_agent_deployment_target":             resourceKubernetesAgentDeploymentTarget(),
 			"octopusdeploy_kubernetes_cluster_deployment_target":           resourceKubernetesClusterDeploymentTarget(),
 			"octopusdeploy_polling_subscription_id":                        resourcePollingSubscriptionId(),
-			"octopusdeploy_static_worker_pool":                             resourceStaticWorkerPool(),
 			"octopusdeploy_user_role":                                      resourceUserRole(),
 		},
 		Schema: map[string]*schema.Schema{

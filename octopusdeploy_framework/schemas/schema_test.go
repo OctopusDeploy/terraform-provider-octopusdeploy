@@ -44,6 +44,7 @@ var testableSchemas = []EntitySchema{
 	AzureOpenIDConnectAccountSchema{},
 	AwsOpenIDConnectAccountSchema{},
 	AccountsSchema{},
+	StaticWorkerPoolSchema{},
 }
 
 func TestDatasourceSchemaDefinitionIsUsingCorrectTypes(t *testing.T) {
