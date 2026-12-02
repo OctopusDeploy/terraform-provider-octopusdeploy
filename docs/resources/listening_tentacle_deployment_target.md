@@ -38,7 +38,6 @@ resource "octopusdeploy_listening_tentacle_deployment_target" "example" {
 
 - `certificate_signature_algorithm` (String)
 - `health_status` (String) Represents the health status of this deployment target. Valid health statuses are `HasWarnings`, `Healthy`, `Unavailable`, `Unhealthy`, or `Unknown`.
-- `id` (String) The unique ID for this resource.
 - `is_disabled` (Boolean) Represents the disabled status of this deployment target.
 - `is_in_process` (Boolean) Represents the in-process status of this deployment target.
 - `machine_policy_id` (String) The machine policy ID that is associated with this deployment target.
@@ -58,6 +57,7 @@ resource "octopusdeploy_listening_tentacle_deployment_target" "example" {
 ### Read-Only
 
 - `has_latest_calamari` (Boolean)
+- `id` (String) The unique ID for this resource.
 
 <a id="nestedblock--tentacle_version_details"></a>
 ### Nested Schema for `tentacle_version_details`

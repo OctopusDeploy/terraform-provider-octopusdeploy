@@ -1,6 +1,9 @@
 package schemas
 
 import (
+	"net/url"
+	"strings"
+
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
@@ -263,6 +266,19 @@ func ValueAfterApply[T attr.Value](refresh bool, planned T, fromAPI T) T {
 		return planned
 	}
 	return fromAPI
+}
+
+// TentacleURLValue maps the API URI of a Tentacle endpoint onto a tentacle_url attribute. Octopus Server stores the
+// URI with a lowercase host, so a value that only differs in casing keeps the prior (configured) value.
+func TentacleURLValue(prior types.String, uri *url.URL) types.String {
+	value := ""
+	if uri != nil {
+		value = uri.String()
+	}
+	if !prior.IsNull() && !prior.IsUnknown() && strings.EqualFold(prior.ValueString(), value) {
+		return prior
+	}
+	return types.StringValue(value)
 }
 
 // IsImportedDeploymentTarget reports whether a model read from state comes from an import. An import only sets the
