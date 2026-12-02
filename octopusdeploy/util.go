@@ -133,16 +133,3 @@ func formatAsBoolOrBoundedValueForActionProperty(value string) string {
 
 	return value
 }
-
-// keepDataSchemaKeys drops flattened values whose keys are not attributes of a data source's list element schema.
-// The shared deployment target flatten includes keys (such as endpoint) that some data sources do not define, and
-// setting an undefined key panics with "Invalid address to set".
-func keepDataSchemaKeys(values map[string]interface{}, dataSchema map[string]*schema.Schema, listKey string) map[string]interface{} {
-	element := dataSchema[listKey].Elem.(*schema.Resource).Schema
-	for key := range values {
-		if _, ok := element[key]; !ok {
-			delete(values, key)
-		}
-	}
-	return values
-}

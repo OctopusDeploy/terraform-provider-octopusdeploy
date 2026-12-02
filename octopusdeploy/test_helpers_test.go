@@ -27,12 +27,3 @@ func testAccProjectGroupCheckDestroy(s *terraform.State) error {
 
 	return nil
 }
-
-// testAwsAccount creates an AWS account configuration for testing
-func testAwsAccount(localName string, name string, accessKey string, secretKey string) string {
-	return fmt.Sprintf(`resource "octopusdeploy_aws_account" "%s" {
-		access_key = "%s"
-		name       = "%s"
-		secret_key = "%s"
-	}`, localName, accessKey, name, secretKey)
-}

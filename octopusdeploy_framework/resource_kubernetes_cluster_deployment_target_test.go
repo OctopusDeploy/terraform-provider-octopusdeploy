@@ -16,7 +16,7 @@ func TestAccOctopusDeployKubernetesClusterDeploymentTargetBasic(t *testing.T) {
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	clusterUrl := "https://k8s-cluster.example.com"
-	
+
 	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
@@ -87,7 +87,7 @@ func TestAccOctopusDeployKubernetesClusterDeploymentTargetWithCertAuth(t *testin
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	clusterUrl := "https://k8s-cluster.example.com"
-	
+
 	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	certificateLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -116,7 +116,7 @@ func TestAccOctopusDeployKubernetesClusterDeploymentTargetImport(t *testing.T) {
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	clusterUrl := "https://k8s-cluster.example.com"
-	
+
 	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
@@ -265,4 +265,154 @@ func testAccKubernetesClusterDeploymentTargetImportStateIdFunc(resourceName stri
 
 		return rs.Primary.ID, nil
 	}
+}
+
+// The tests below were moved from the SDK package (octopusdeploy/resource_kubernetes_cluster_deployment_target_test.go).
+
+func TestAccKubernetesClusterDeploymentTargetUsernamePassword(t *testing.T) {
+	accountLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountUsername := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	clusterURL := "https://example.com"
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(16, acctest.CharSetAlpha)
+
+	newClusterURL := "http://www.example.com"
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccKubernetesClusterDeploymentTargetCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccKubernetesClusterDeploymentTargetUsernamePassword(accountLocalName, accountName, accountUsername, environmentLocalName, environmentName, userRoleLocalName, userRoleName, localName, name, clusterURL),
+			},
+			{
+				Config: testAccKubernetesClusterDeploymentTargetUsernamePassword(accountLocalName, accountName, accountUsername, environmentLocalName, environmentName, userRoleLocalName, userRoleName, localName, name, newClusterURL),
+			},
+		},
+	})
+}
+
+func TestAccKubernetesClusterDeploymentTargetAws(t *testing.T) {
+	accountLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountAccessKey := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountSecretKey := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	clusterName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	clusterURL := "https://example.com"
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(16, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccKubernetesClusterDeploymentTargetCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccKubernetesClusterDeploymentTargetAws(accountLocalName, accountName, accountAccessKey, accountSecretKey, environmentLocalName, environmentName, userRoleLocalName, userRoleName, localName, name, clusterURL, clusterName),
+			},
+		},
+	})
+}
+
+func TestAccKubernetesClusterDeploymentTargetGcp(t *testing.T) {
+	accountLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	accountJSONKey := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	environmentName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userRoleName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	clusterName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	clusterURL := "https://example.com"
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	name := acctest.RandStringFromCharSet(16, acctest.CharSetAlpha)
+	project := acctest.RandStringFromCharSet(16, acctest.CharSetAlpha)
+	region := acctest.RandStringFromCharSet(16, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccKubernetesClusterDeploymentTargetCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccKubernetesClusterDeploymentTargetGcp(accountLocalName, accountName, accountJSONKey, environmentLocalName, environmentName, userRoleLocalName, userRoleName, localName, name, clusterURL, clusterName, project, region),
+			},
+		},
+	})
+}
+
+func testAccKubernetesClusterDeploymentTargetUserRoleAndEnvironment(environmentLocalName string, environmentName string, userRoleLocalName string, userRoleName string) string {
+	// The server treats sort_order = 0 as unset and assigns its own value, so the sort order starts at 1.
+	return testAccEnvironment(environmentLocalName, environmentName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), false, acctest.RandIntRange(1, 10), false) + "\n" +
+		fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
+		name = "%s"
+	}`, userRoleLocalName, userRoleName) + "\n"
+}
+
+func testAccKubernetesClusterDeploymentTargetUsernamePassword(accountLocalName string, accountName string, accountUsername string, environmentLocalName string, environmentName string, userRoleLocalName string, userRoleName string, localName string, name string, clusterURL string) string {
+	return fmt.Sprintf(`resource "octopusdeploy_username_password_account" "%s" {
+		name     = "%s"
+		username = "%s"
+	}`, accountLocalName, accountName, accountUsername) + "\n" +
+		testAccKubernetesClusterDeploymentTargetUserRoleAndEnvironment(environmentLocalName, environmentName, userRoleLocalName, userRoleName) +
+		fmt.Sprintf(`resource "octopusdeploy_kubernetes_cluster_deployment_target" "%s" {
+		   cluster_url  = "%s"
+		   environments = [octopusdeploy_environment.%s.id]
+		   name         = "%s"
+		   roles        = [octopusdeploy_user_role.%s.id]
+		   tenanted_deployment_participation = "Untenanted"
+
+		   authentication {
+		     account_id = octopusdeploy_username_password_account.%s.id
+		   }
+	     }`, localName, clusterURL, environmentLocalName, name, userRoleLocalName, accountLocalName)
+}
+
+func testAccKubernetesClusterDeploymentTargetGcp(accountLocalName string, accountName string, accountJSONKey string, environmentLocalName string, environmentName string, userRoleLocalName string, userRoleName string, localName string, name string, clusterURL string, clusterName string, project string, region string) string {
+	return testGcpAccount(accountLocalName, accountName, accountJSONKey) + "\n" +
+		testAccKubernetesClusterDeploymentTargetUserRoleAndEnvironment(environmentLocalName, environmentName, userRoleLocalName, userRoleName) +
+		fmt.Sprintf(`resource "octopusdeploy_kubernetes_cluster_deployment_target" "%s" {
+		   cluster_url  = "%s"
+		   environments = [octopusdeploy_environment.%s.id]
+		   name         = "%s"
+		   roles        = [octopusdeploy_user_role.%s.id]
+		   tenanted_deployment_participation = "Untenanted"
+
+		   gcp_account_authentication {
+		     account_id   = octopusdeploy_gcp_account.%s.id
+		     cluster_name = "%s"
+		     project      = "%s"
+		     region       = "%s"
+		   }
+	     }`, localName, clusterURL, environmentLocalName, name, userRoleLocalName, accountLocalName, clusterName, project, region)
+}
+
+func testAccKubernetesClusterDeploymentTargetAws(accountLocalName string, accountName string, accountAccessKey string, accountSecretKey string, environmentLocalName string, environmentName string, userRoleLocalName string, userRoleName string, localName string, name string, clusterURL string, clusterName string) string {
+	return testAmazonWebServicesAccountMinimal(accountLocalName, accountName, accountAccessKey, accountSecretKey) + "\n" +
+		testAccKubernetesClusterDeploymentTargetUserRoleAndEnvironment(environmentLocalName, environmentName, userRoleLocalName, userRoleName) +
+		fmt.Sprintf(`resource "octopusdeploy_kubernetes_cluster_deployment_target" "%s" {
+		   cluster_url  = "%s"
+		   environments = [octopusdeploy_environment.%s.id]
+		   name         = "%s"
+		   roles        = [octopusdeploy_user_role.%s.id]
+		   tenanted_deployment_participation = "Untenanted"
+
+		   aws_account_authentication {
+		     account_id   = octopusdeploy_aws_account.%s.id
+		     cluster_name = "%s"
+		   }
+	     }`, localName, clusterURL, environmentLocalName, name, userRoleLocalName, accountLocalName, clusterName)
 }
