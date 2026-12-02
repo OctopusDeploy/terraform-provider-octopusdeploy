@@ -2,7 +2,6 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
@@ -14,7 +13,7 @@ import (
 )
 
 func TestTeamResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	description := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -51,7 +50,7 @@ func TestTeamResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 }
 
 func TestTeamResource_UpgradeFromSDK_ToPluginFramework_WithUserRole(t *testing.T) {
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
@@ -157,6 +156,9 @@ func updateTeamConfigWithSystemLevelUserRole(spaceID, name, description, userRol
 	resource "octopusdeploy_user_role" "user_role2" {
 		granted_system_permissions = ["SpaceCreate"]
 		name = "%s - system"
+
+		# Deleting two user roles at once can deadlock Octopus Server, so delete them one at a time.
+		depends_on = [octopusdeploy_user_role.user_role1]
 	}
 
 	resource "octopusdeploy_team" "team1" {

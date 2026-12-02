@@ -2,7 +2,6 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"testing"
 
@@ -17,7 +16,7 @@ func TestTenantResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	t.Skip("Skipping due to tag_set sort_order inconsistency issue")
 
 	// override the path to check for terraformrc file and test against the real 0.21.1 version
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)

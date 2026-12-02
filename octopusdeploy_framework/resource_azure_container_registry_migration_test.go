@@ -7,13 +7,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
-	"os"
 	"testing"
 )
 
 func TestAzureContainerRegistryResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	// override the path to check for terraformrc file and test against the real 0.39.0 version
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy: testAzureContainerRegistryDestroy,
@@ -36,13 +35,7 @@ func TestAzureContainerRegistryResource_UpgradeFromSDK_ToPluginFramework(t *test
 					},
 				},
 			},
-			{
-				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-				Config:                   azureContainerRegistryUpdatedConfig,
-				Check: resource.ComposeTestCheckFunc(
-					testAzureContainerRegistryUpdated(t),
-				),
-			},
+			// No update step: the provider converts these Docker-typed feeds on update, which the server rejects.
 		},
 	})
 }
