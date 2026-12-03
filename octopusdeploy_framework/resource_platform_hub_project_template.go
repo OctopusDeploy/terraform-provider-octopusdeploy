@@ -210,7 +210,10 @@ func (r *platformHubProjectTemplateResource) Delete(ctx context.Context, req res
 func platformHubProjectTemplateNeedsUpdate(plan schemas.PlatformHubProjectTemplateModel, created *platformhubprojecttemplates.ProjectTemplate) bool {
 	return plan.TenantedDeploymentMode.ValueString() != string(created.TenantedDeploymentMode) ||
 		plan.Persistence.ValueString() != created.Persistence ||
-		(!plan.Lifecycle.IsUnknown() && !plan.Lifecycle.IsNull() && plan.Lifecycle.ValueString() != created.Lifecycle)
+		(!plan.Lifecycle.IsUnknown() && !plan.Lifecycle.IsNull() && plan.Lifecycle.ValueString() != created.Lifecycle) ||
+		// 2026.4 ignores UseManagedChannelsAndLifecycles when creating a template.
+		(!plan.ManageChannelsAndLifecycles.IsUnknown() && !plan.ManageChannelsAndLifecycles.IsNull() &&
+			plan.ManageChannelsAndLifecycles.ValueBool() != slices.Contains(created.ManagedTemplateResources, platformhubprojecttemplates.ManagedTemplateResourceChannelsAndLifecycles))
 }
 
 // platformHubProjectTemplateFromModel builds the template to send to the server. The slug must be known. Unknown
