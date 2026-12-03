@@ -1,0 +1,86 @@
+# Builds a pre-release of the provider from an `ai-assisted/v<version>` tag, such as `ai-assisted/v1.23.0-ai.1`, and
+# uploads it as a workflow artifact for testing. It creates no GitHub release, so nothing appears on the releases page
+# or in the Terraform Registry. The release workflow only runs for tags starting with "v", so these tags do not
+# trigger it.
+
+name: AI-assisted pre-release build
+'on':
+  push:
+    tags:
+      - 'ai-assisted/v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Work out the version
+        run: |
+          version="${GITHUB_REF_NAME#ai-assisted/}"
+          if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z.-]+$ ]]; then
+            echo "Tag $GITHUB_REF_NAME must be ai-assisted/v<major>.<minor>.<patch>-<pre-release>, such as ai-assisted/v1.23.0-ai.1" >&2
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          # goreleaser reads the version from a git tag. This one stays on the runner and is never pushed.
+          git tag "$version"
+      - uses: crazy-max/ghaction-import-gpg@v6
+        id: import_gpg
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.PASSPHRASE }}
+      - name: Build, archive and sign
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          # The changelog needs the tag on GitHub, and publish would create a release.
+          args: release --clean --skip=publish,announce,changelog
+        env:
+          GORELEASER_CURRENT_TAG: ${{ env.VERSION }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GPG_FINGERPRINT: ${{ steps.import_gpg.outputs.fingerprint }}
+          PASSPHRASE: ${{ secrets.PASSPHRASE }}
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-provider-octopusdeploy_${{ env.VERSION }}
+          path: |
+            dist/*.zip
+            dist/*_SHA256SUMS
+            dist/*_SHA256SUMS.sig
+          retention-days: 90
+      - name: Write install instructions
+        run: |
+          plain_version="${VERSION#v}"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## terraform-provider-octopusdeploy ${plain_version}
+
+          AI-assisted pre-release build for testing, from \`${GITHUB_SHA::8}\`. It is not on the releases page or the Terraform Registry.
+
+          1. Download the \`terraform-provider-octopusdeploy_${VERSION}\` artifact from this run and unzip it.
+          2. Copy the zip for your platform (for example \`terraform-provider-octopusdeploy_${plain_version}_darwin_arm64.zip\`), without unzipping it, into:
+             - macOS and Linux: \`~/.terraform.d/plugins/registry.terraform.io/octopusdeploy/octopusdeploy/\`
+             - Windows: \`%APPDATA%\\terraform.d\\plugins\\registry.terraform.io\\octopusdeploy\\octopusdeploy\\\`
+          3. Pin the version, then run \`terraform init -upgrade\`:
+
+          \`\`\`hcl
+          terraform {
+            required_providers {
+              octopusdeploy = {
+                source  = "OctopusDeploy/octopusdeploy"
+                version = "${plain_version}"
+              }
+            }
+          }
+          \`\`\`
+
+          Remove the zip and the version pin to go back to a released version.
+          EOF
