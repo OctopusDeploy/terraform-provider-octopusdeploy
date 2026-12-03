@@ -124,6 +124,11 @@ func TestAccOctopusDeployProjectDeploymentTargetTriggerWithFilters(t *testing.T)
 				),
 				Config: testAccProjectDeploymentTargetTriggerWithFilters(localName, lifecycleLocalName, lifecycleName, projectGroupLocalName, projectGroupName, projectLocalName, projectName, projectDescription, environmentLocalName, environmentName, environmentDescription, triggerName),
 			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
@@ -151,11 +156,38 @@ func TestAccOctopusDeployProjectDeploymentTargetTriggerImport(t *testing.T) {
 				Config: testAccProjectDeploymentTargetTriggerBasic(localName, lifecycleLocalName, lifecycleName, projectGroupLocalName, projectGroupName, projectLocalName, projectName, projectDescription, triggerName),
 			},
 			{
-				ResourceName:            resourceName,
-				ImportState:             true,
-				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"project_id"},
-				ImportStateIdFunc:       testAccProjectDeploymentTargetTriggerImportStateIdFunc(resourceName),
+				ResourceName:      resourceName,
+				ImportState:       true,
+				ImportStateVerify: true,
+				ImportStateIdFunc: testAccProjectDeploymentTargetTriggerImportStateIdFunc(resourceName),
+			},
+		},
+	})
+}
+
+// A project slug is accepted for project_id. Reading project_id back must not replace it with the project ID.
+func TestAccOctopusDeployProjectDeploymentTargetTriggerProjectSlug(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	resourceName := "octopusdeploy_project_deployment_target_trigger." + localName
+	projectLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccProjectDeploymentTargetTriggerCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccProjectDeploymentTargetTriggerDependencies(
+					acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), acctest.RandStringFromCharSet(20, acctest.CharSetAlpha),
+					acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), acctest.RandStringFromCharSet(20, acctest.CharSetAlpha),
+					projectLocalName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), "",
+				) + fmt.Sprintf(`
+	resource "octopusdeploy_project_deployment_target_trigger" "%s" {
+		name         = "%s"
+		project_id   = octopusdeploy_project.%s.slug
+		event_groups = ["Machine"]
+	}`, localName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), projectLocalName),
+				Check: resource.TestCheckResourceAttrPair(resourceName, "project_id", "octopusdeploy_project."+projectLocalName, "slug"),
 			},
 		},
 	})
@@ -214,7 +246,7 @@ func testAccProjectDeploymentTargetTriggerDependencies(lifecycleLocalName, lifec
 		lifecycle_id     = octopusdeploy_lifecycle.%s.id
 		name             = "%s"
 		project_group_id = octopusdeploy_project_group.%s.id
-	}`, 
+	}`,
 		lifecycleLocalName, lifecycleName,
 		projectGroupLocalName, projectGroupName,
 		projectLocalName, projectDescription, lifecycleLocalName, projectName, projectGroupLocalName)

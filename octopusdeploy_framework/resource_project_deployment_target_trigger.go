@@ -115,7 +115,11 @@ func (r *projectDeploymentTargetTriggerResource) Read(ctx context.Context, req r
 		return
 	}
 
-	// The SDK resource never read project_id back, so the configured value is kept.
+	// project_id accepts a project slug and a trigger cannot move to another project, so a configured value is
+	// kept. It is read from the server only when unset, as on import.
+	if data.ProjectID.IsNull() || data.ProjectID.IsUnknown() || data.ProjectID.ValueString() == "" {
+		data.ProjectID = types.StringValue(projectTrigger.ProjectID)
+	}
 	data.ID = types.StringValue(projectTrigger.GetID())
 	data.Name = types.StringValue(projectTrigger.Name)
 	data.ShouldRedeploy = types.BoolValue(action.ShouldRedeploy)
