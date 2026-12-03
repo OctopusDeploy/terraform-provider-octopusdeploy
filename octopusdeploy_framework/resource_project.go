@@ -99,13 +99,9 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 		return
 	}
 
-	deploymentDiags := r.updateStateWithDeploymentSettings(createdProject, flattenedProject, &plan)
-	if deploymentDiags.HasError() {
-		return
-	}
-
-	diags = resp.State.Set(ctx, flattenedProject)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(r.applyDeploymentSettings(createdProject, flattenedProject, &plan)...)
+	// Saved even when the deployment settings could not be read, so the created project is not left out of state.
+	resp.Diagnostics.Append(resp.State.Set(ctx, flattenedProject)...)
 }
 
 func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -134,11 +130,7 @@ func (r *projectResource) Read(ctx context.Context, req resource.ReadRequest, re
 		return
 	}
 
-	diagFromUpdate := r.updateStateWithDeploymentSettings(project, flattenedProject, &state)
-	if diagFromUpdate.HasError() {
-		return
-	}
-
+	resp.Diagnostics.Append(r.applyDeploymentSettings(project, flattenedProject, &state)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, flattenedProject)...)
 }
 
@@ -253,13 +245,8 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
-	diagFromUpdate := r.updateStateWithDeploymentSettings(updatedProject, flattenedProject, &plan)
-	if diagFromUpdate.HasError() {
-		return
-	}
-
-	diags = resp.State.Set(ctx, flattenedProject)
-	resp.Diagnostics.Append(diags...)
+	resp.Diagnostics.Append(r.applyDeploymentSettings(updatedProject, flattenedProject, &plan)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, flattenedProject)...)
 }
 
 func caCDeploymentSettingsChanged(plan, state projectResourceModel) bool {
@@ -321,6 +308,32 @@ func (r *projectResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 func (*projectResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// applyDeploymentSettings reads the project's deployment settings into newState. A version-controlled project keeps
+// them in its Git repository, which can be unreachable (for example after its credentials expire). Then the values in
+// known are kept and a warning is returned, so the rest of the project still refreshes. Any other failure is an error.
+func (r *projectResource) applyDeploymentSettings(project *projects.Project, newState *projectResourceModel, known *projectResourceModel) diag.Diagnostics {
+	diags := r.updateStateWithDeploymentSettings(project, newState, known)
+	if !diags.HasError() || !project.IsVersionControlled {
+		return diags
+	}
+
+	newState.ConnectivityPolicy = known.ConnectivityPolicy
+	newState.DefaultGuidedFailureMode = known.DefaultGuidedFailureMode
+	newState.DefaultToSkipIfAlreadyInstalled = known.DefaultToSkipIfAlreadyInstalled
+	newState.DeploymentChangesTemplate = known.DeploymentChangesTemplate
+	newState.ReleaseNotesTemplate = known.ReleaseNotesTemplate
+	newState.VersioningStrategy = known.VersioningStrategy
+
+	var warnings diag.Diagnostics
+	for _, d := range diags.Errors() {
+		warnings.AddWarning(
+			"Unable to read the project's deployment settings from Git",
+			fmt.Sprintf("The last known deployment settings of project %s are kept. Check the project's Git repository and credentials can be reached. %s", project.GetID(), d.Detail()),
+		)
+	}
+	return warnings
 }
 
 func (r *projectResource) updateStateWithDeploymentSettings(project *projects.Project, newState *projectResourceModel, originalState *projectResourceModel) diag.Diagnostics {
