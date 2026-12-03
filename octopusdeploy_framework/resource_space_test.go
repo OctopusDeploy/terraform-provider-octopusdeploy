@@ -165,6 +165,93 @@ func TestAccOctopusDeploySpaceSlugUnsetOnUpdate(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeploySpaceManagersTeamMembers(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_space." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	userPrefix := acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)
+
+	config := func(members string) string {
+		return fmt.Sprintf(`
+			resource "octopusdeploy_user" "alice" {
+				display_name = "Alice"
+				username     = "%[1]s-alice"
+				password     = "%[2]s"
+				is_service   = false
+			}
+
+			resource "octopusdeploy_user" "bob" {
+				display_name = "Bob"
+				username     = "%[1]s-bob"
+				password     = "%[2]s"
+				is_service   = false
+			}
+
+			resource "octopusdeploy_space" "%[3]s" {
+				name                        = "%[4]s"
+				is_task_queue_stopped       = true
+				space_managers_team_members = %[5]s
+				space_managers_teams        = ["teams-managers"]
+				lifecycle {
+					ignore_changes = [space_managers_teams]
+				}
+			}`, userPrefix, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), localName, name, members)
+	}
+	checkOnServer := func(users ...string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			space, err := spaces.GetByID(octoClient, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			var want []string
+			for _, u := range users {
+				want = append(want, s.RootModule().Resources["octopusdeploy_user."+u].Primary.ID)
+			}
+			if !sameElements(space.SpaceManagersTeamMembers, want) {
+				return fmt.Errorf("space managers on the server = %v, want %v", space.SpaceManagersTeamMembers, want)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config: config("[octopusdeploy_user.alice.id]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "space_managers_team_members.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(prefix, "space_managers_team_members.*", "octopusdeploy_user.alice", "id"),
+					checkOnServer("alice"),
+				),
+			},
+			{
+				Config: config("[octopusdeploy_user.alice.id, octopusdeploy_user.bob.id]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "space_managers_team_members.#", "2"),
+					resource.TestCheckTypeSetElemAttrPair(prefix, "space_managers_team_members.*", "octopusdeploy_user.bob", "id"),
+					checkOnServer("alice", "bob"),
+				),
+			},
+			{
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"space_managers_teams"},
+			},
+			{
+				Config: config("[]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "space_managers_team_members.#", "0"),
+					checkOnServer(),
+				),
+			},
+		},
+	})
+}
+
 func testSpaceBasic(localName string, name string, slug string) string {
 	return fmt.Sprintf(`resource "octopusdeploy_space" "%s" {
 		name = "%s"
