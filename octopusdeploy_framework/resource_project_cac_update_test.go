@@ -22,12 +22,9 @@ import (
 // TestAccProjectCaCUpdate verifies that updating a CaC (Config as Code) project
 // (e.g. adding a library variable set or changing deployment settings) does not
 // fail with the "Cannot update deployment settings" error.
-// Requires GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL env vars.
+// Uses the repository from GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL, or a Gitea test repository.
 func TestAccProjectCaCUpdate(t *testing.T) {
-	gitURL, gitUsername, gitPassword := testAccGitSettings()
-	if gitURL == "" || gitUsername == "" || gitPassword == "" {
-		t.Skip("Skipping CaC project update test: GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL must be set")
-	}
+	gitURL, gitUsername, gitPassword := testAccGitRepository(t)
 
 	localName := acctest.RandStringFromCharSet(8, acctest.CharSetAlpha)
 	basePath := ".octopus/" + acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)
@@ -68,10 +65,7 @@ func TestAccProjectCaCUpdate(t *testing.T) {
 // Protection in this test is exclusively Octopus ProtectedBranchNamePatterns;
 // the Git repository does not need GitHub branch protection.
 func TestAccProjectCaCProtectedMainAllowsDatabaseBackedUpdates(t *testing.T) {
-	gitURL, gitUsername, gitPassword := testAccGitSettings()
-	if gitURL == "" || gitUsername == "" || gitPassword == "" {
-		t.Skip("Skipping CaC protected-main database-backed update test: GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL must be set")
-	}
+	gitURL, gitUsername, gitPassword := testAccGitRepository(t)
 
 	localName := acctest.RandStringFromCharSet(8, acctest.CharSetAlpha)
 	basePath := ".octopus/" + acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)
@@ -190,17 +184,14 @@ func TestAccProjectCaCProtectedMainAllowsDatabaseBackedUpdates(t *testing.T) {
 // also verifies that a target missing OCL is rejected before the remote pointer
 // changes.
 //
-// GitHub is used only to create disposable refs with exact or missing content;
+// The Git server's API (GitHub or Gitea) is used only to create disposable refs with exact or missing content;
 // Octopus ProtectedBranchNamePatterns is the only protection under test.
 func TestAccProjectCaCDefaultBranchFeatureToProtectedMainWithValidOCL(t *testing.T) {
-	gitURL, gitUsername, gitPassword := testAccGitSettings()
-	if gitURL == "" || gitUsername == "" || gitPassword == "" {
-		t.Skip("Skipping CaC feature-to-protected-main default-branch test: GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL must be set")
-	}
+	gitURL, gitUsername, gitPassword := testAccGitRepository(t)
 
-	github, err := newGitHubRefFixture(gitURL, gitPassword)
+	github, err := newGitRefFixture(gitURL, gitPassword)
 	if err != nil {
-		t.Skipf("Skipping GitHub-specific CaC transition fixture: %s", err)
+		t.Skipf("Skipping CaC transition test, it cannot create branches in this repository: %s", err)
 	}
 
 	mainBeforeCreate, err := github.branchSHA("main")
@@ -307,6 +298,76 @@ func TestAccProjectCaCDefaultBranchFeatureToProtectedMainWithValidOCL(t *testing
 			},
 		},
 	})
+}
+
+// testAccGitRepository returns the repository from GIT_URL, GIT_USERNAME and GIT_PASSWORD or GIT_CREDENTIAL. Without
+// them it creates a repository on the Gitea test server for this test, or skips the test when Gitea is not running.
+func testAccGitRepository(t *testing.T) (string, string, string) {
+	t.Helper()
+	gitURL, gitUsername, gitPassword := testAccGitSettings()
+	if gitURL != "" && gitUsername != "" && gitPassword != "" {
+		return gitURL, gitUsername, gitPassword
+	}
+
+	requireGitea(t)
+	repository := "cac-" + strings.ToLower(acctest.RandStringFromCharSet(12, acctest.CharSetAlpha))
+	ensureGiteaRepository(t, repository)
+	t.Cleanup(func() {
+		if err := giteaRequest(http.MethodDelete, fmt.Sprintf("/repos/%s/%s", giteaUsername(), repository), nil, nil); err != nil {
+			t.Logf("deleting Gitea repository %s: %s", repository, err)
+		}
+	})
+	return giteaRepositoryURL(repository), giteaUsername(), giteaPassword()
+}
+
+// gitRefFixture creates and deletes branches through the Git server's API.
+type gitRefFixture interface {
+	branchSHA(branch string) (string, error)
+	createBranch(branch, sha string) error
+	deleteBranch(branch string) error
+}
+
+func newGitRefFixture(repositoryURL, token string) (gitRefFixture, error) {
+	if strings.HasPrefix(repositoryURL, strings.TrimRight(giteaInternalURL(), "/")+"/") {
+		return newGiteaRefFixture(repositoryURL)
+	}
+	return newGitHubRefFixture(repositoryURL, token)
+}
+
+type giteaRefFixture struct {
+	repoPath string
+}
+
+func newGiteaRefFixture(repositoryURL string) (*giteaRefFixture, error) {
+	path := strings.TrimSuffix(strings.TrimPrefix(repositoryURL, strings.TrimRight(giteaInternalURL(), "/")+"/"), ".git")
+	if len(strings.Split(path, "/")) != 2 {
+		return nil, fmt.Errorf("repository URL does not identify owner/repo: %s", repositoryURL)
+	}
+	return &giteaRefFixture{repoPath: "/repos/" + path}, nil
+}
+
+func (g *giteaRefFixture) branchSHA(branch string) (string, error) {
+	var response struct {
+		Commit struct {
+			ID string `json:"id"`
+		} `json:"commit"`
+	}
+	if err := giteaRequest(http.MethodGet, g.repoPath+"/branches/"+branch, nil, &response); err != nil {
+		return "", err
+	}
+	return response.Commit.ID, nil
+}
+
+func (g *giteaRefFixture) createBranch(branch, sha string) error {
+	return giteaRequest(http.MethodPost, g.repoPath+"/branches", map[string]string{"new_branch_name": branch, "old_ref_name": sha}, nil)
+}
+
+func (g *giteaRefFixture) deleteBranch(branch string) error {
+	err := giteaRequest(http.MethodDelete, g.repoPath+"/branches/"+branch, nil, nil)
+	if err == errGiteaNotFound {
+		return nil
+	}
+	return err
 }
 
 func testAccGitSettings() (string, string, string) {

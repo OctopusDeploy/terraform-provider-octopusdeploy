@@ -3,6 +3,8 @@ package octopusdeploy_framework
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/channels"
@@ -277,10 +279,7 @@ func TestAccChannelTenantTagRemoval(t *testing.T) {
 }
 
 func TestAccChannelGitReferenceRules(t *testing.T) {
-	gitURL, gitUsername, gitPassword := testAccGitSettings()
-	if gitURL == "" || gitUsername == "" || gitPassword == "" {
-		t.Skip("Skipping Git reference rules test: GIT_URL, GIT_USERNAME, and GIT_PASSWORD or GIT_CREDENTIAL must be set")
-	}
+	gitURL, gitUsername, gitPassword := testAccGitRepository(t)
 
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	basePath := ".octopus/" + acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)
@@ -323,20 +322,36 @@ func TestAccChannelGitReferenceRules(t *testing.T) {
 }
 
 func TestAccChannelGitResourceRules(t *testing.T) {
-	gitURL, gitUsername, gitPassword := testAccGitSettings()
 	basePath, actionSlug, dependencyName, guidedFailureMode, ok := testAccGitResourceRuleSettings()
-	if gitURL == "" || gitUsername == "" || gitPassword == "" || !ok {
-		t.Skip("Skipping Git resource rules test: GIT_URL, GIT_USERNAME, GIT_PASSWORD or GIT_CREDENTIAL, GIT_RESOURCE_RULE_BASE_PATH, GIT_RESOURCE_RULE_ACTION_SLUG, and GIT_RESOURCE_RULE_DEPENDENCY_NAME must be set")
+	if !ok && os.Getenv("GIT_URL") != "" {
+		t.Skip("Skipping Git resource rules test: GIT_RESOURCE_RULE_BASE_PATH, GIT_RESOURCE_RULE_ACTION_SLUG, and GIT_RESOURCE_RULE_DEPENDENCY_NAME must be set with GIT_URL")
 	}
+	gitURL, gitUsername, gitPassword := testAccGitRepository(t)
 
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := fmt.Sprintf("octopusdeploy_channel.%s", localName)
+
+	// Without a prepared repository, the test adds a step with a Git dependency to the new project's process.
+	var setup []resource.TestStep
+	if !ok {
+		basePath = ".octopus/" + acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)
+		actionSlug = "run-script"
+		dependencyName = ""
+		guidedFailureMode = "EnvironmentDefault"
+		setup = []resource.TestStep{{
+			Config: testAccCaCProjectConfig(localName, basePath, gitURL, gitUsername, gitPassword, guidedFailureMode, false),
+			Check: func(s *terraform.State) error {
+				projectID := s.RootModule().Resources["octopusdeploy_project."+localName].Primary.ID
+				return addGitDependencyStep(projectID, actionSlug, gitURL)
+			},
+		}}
+	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { TestAccPreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 		CheckDestroy:             testChannelDestroy,
-		Steps: []resource.TestStep{
+		Steps: append(setup, []resource.TestStep{
 			{
 				Config: testChannelWithGitResourceRules(localName, basePath, gitURL, gitUsername, gitPassword, guidedFailureMode, actionSlug, dependencyName, []string{"refs/heads/main"}),
 				Check: resource.ComposeTestCheckFunc(
@@ -368,8 +383,44 @@ func TestAccChannelGitResourceRules(t *testing.T) {
 					testChannelGitResourceRuleCount(resourceName, 0),
 				),
 			},
-		},
+		}...),
 	})
+}
+
+// addGitDependencyStep adds a script step whose script comes from a Git repository to a config-as-code project's
+// process on main, so a channel can have Git resource rules for it.
+func addGitDependencyStep(projectID string, actionSlug string, repositoryURL string) error {
+	processPath := fmt.Sprintf("/api/%s/projects/%s/main/deploymentprocesses", octoClient.GetSpaceID(), projectID)
+	var process map[string]any
+	if err := sendAPIJSON(http.MethodGet, processPath, nil, &process); err != nil {
+		return err
+	}
+	process["ChangeDescription"] = "Add a step with a Git dependency"
+	process["Steps"] = []map[string]any{{
+		"Name":               "Run script",
+		"Condition":          "Success",
+		"StartTrigger":       "StartAfterPrevious",
+		"PackageRequirement": "LetOctopusDecide",
+		"Properties":         map[string]any{},
+		"Actions": []map[string]any{{
+			"Name":       "Run script",
+			"Slug":       actionSlug,
+			"ActionType": "Octopus.Script",
+			"Properties": map[string]any{
+				"Octopus.Action.RunOnServer":           "true",
+				"Octopus.Action.Script.ScriptSource":   "GitRepository",
+				"Octopus.Action.Script.ScriptFileName": "deploy.sh",
+			},
+			"GitDependencies": []map[string]any{{
+				"Name":              "",
+				"RepositoryUri":     repositoryURL,
+				"DefaultBranch":     "main",
+				"GitCredentialType": "Anonymous",
+				"FilePathFilters":   []string{},
+			}},
+		}},
+	}}
+	return sendAPIJSON(http.MethodPut, processPath, process, nil)
 }
 
 func TestAccChannelEphemeralEnvironment(t *testing.T) {
