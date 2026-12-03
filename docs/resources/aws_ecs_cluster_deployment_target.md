@@ -19,16 +19,18 @@ resource "octopusdeploy_aws_account" "example" {
   secret_key = "secret-key"
 }
 
+# account_id is only used when use_instance_role is false.
 resource "octopusdeploy_aws_ecs_cluster_deployment_target" "account" {
-  name         = "ECS Cluster (OK to Delete)"
-  environments = ["Environments-123"]
-  roles        = ["ecs"]
-  cluster_name = "my-cluster"
-  region       = "us-east-1"
-  account_id   = octopusdeploy_aws_account.example.id
+  name              = "ECS Cluster (OK to Delete)"
+  environments      = ["Environments-123"]
+  roles             = ["ecs"]
+  cluster_name      = "my-cluster"
+  region            = "us-east-1"
+  use_instance_role = false
+  account_id        = octopusdeploy_aws_account.example.id
 }
 
-# Authenticate with the worker's EC2 instance role, then assume another role.
+# Authenticate with the worker's EC2 instance role (the default), then assume another role.
 resource "octopusdeploy_aws_ecs_cluster_deployment_target" "instance_role" {
   name                                 = "ECS Cluster with an assumed role (OK to Delete)"
   environments                         = ["Environments-123"]
@@ -58,7 +60,7 @@ resource "octopusdeploy_aws_ecs_cluster_deployment_target" "instance_role" {
 
 ### Optional
 
-- `account_id` (String) The ID of the AWS account (access key or OpenID Connect) used to connect to the cluster. Required unless `use_instance_role` is true.
+- `account_id` (String) The ID of the AWS account (access key or OpenID Connect) used to connect to the cluster. Only used, and then required, when `use_instance_role` is false.
 - `assume_role` (Boolean) Whether to assume an IAM role, set in `assumed_role_arn`, after authenticating.
 - `assume_role_external_id` (String) The external ID to pass when assuming the role.
 - `assume_role_session_duration_seconds` (Number) How long the assumed role session lasts, in seconds.
@@ -79,7 +81,7 @@ resource "octopusdeploy_aws_ecs_cluster_deployment_target" "instance_role" {
 - `tenants` (List of String) A list of tenant IDs associated with this resource.
 - `thumbprint` (String)
 - `uri` (String)
-- `use_instance_role` (Boolean) Whether to authenticate with the credentials of the worker running the step (its EC2 instance role) instead of `account_id`.
+- `use_instance_role` (Boolean) Whether to authenticate with the credentials of the worker running the step (its EC2 instance role). Defaults to true, as in Octopus Server. Set it to false to authenticate with `account_id`.
 
 ### Read-Only
 

@@ -45,7 +45,7 @@ type AwsEcsClusterDeploymentTargetsDataSourceModel struct {
 func (s AwsEcsClusterDeploymentTargetSchema) GetResourceSchema() resourceSchema.Schema {
 	attributes := GetDeploymentTargetResourceAttributes()
 	attributes["account_id"] = resourceSchema.StringAttribute{
-		Description: "The ID of the AWS account (access key or OpenID Connect) used to connect to the cluster. Required unless `use_instance_role` is true.",
+		Description: "The ID of the AWS account (access key or OpenID Connect) used to connect to the cluster. Only used, and then required, when `use_instance_role` is false.",
 		Optional:    true,
 	}
 	attributes["assume_role"] = resourceSchema.BoolAttribute{
@@ -84,10 +84,10 @@ func (s AwsEcsClusterDeploymentTargetSchema) GetResourceSchema() resourceSchema.
 		Required:    true,
 	}
 	attributes["use_instance_role"] = resourceSchema.BoolAttribute{
-		Description: "Whether to authenticate with the credentials of the worker running the step (its EC2 instance role) instead of `account_id`.",
+		Description: "Whether to authenticate with the credentials of the worker running the step (its EC2 instance role). Defaults to true, as in Octopus Server. Set it to false to authenticate with `account_id`.",
 		Optional:    true,
 		Computed:    true,
-		Default:     booldefault.StaticBool(false),
+		Default:     booldefault.StaticBool(true),
 	}
 
 	return resourceSchema.Schema{

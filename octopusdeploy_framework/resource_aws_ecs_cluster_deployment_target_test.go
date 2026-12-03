@@ -58,17 +58,19 @@ func TestAccOctopusDeployAwsEcsClusterDeploymentTarget(t *testing.T) {
 	newName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	minimal := awsEcsClusterDeploymentTargetConfig(space, fmt.Sprintf(`
-  name         = "%s"
-  roles        = ["ecs"]
-  cluster_name = "my-cluster"
-  region       = "us-east-1"
-  account_id   = octopusdeploy_aws_account.test.id
+  name              = "%s"
+  roles             = ["ecs"]
+  cluster_name      = "my-cluster"
+  region            = "us-east-1"
+  use_instance_role = false
+  account_id        = octopusdeploy_aws_account.test.id
 `, name))
 	full := awsEcsClusterDeploymentTargetConfig(space, fmt.Sprintf(`
   name                                 = "%s"
   roles                                = ["ecs", "web"]
   cluster_name                         = "other-cluster"
   region                               = "ap-southeast-2"
+  use_instance_role                    = false
   account_id                           = octopusdeploy_aws_openid_connect_account.test.id
   assume_role                          = true
   assumed_role_arn                     = "arn:aws:iam::123456789012:role/deployer"
@@ -81,7 +83,7 @@ func TestAccOctopusDeployAwsEcsClusterDeploymentTarget(t *testing.T) {
   tenanted_deployment_participation    = "TenantedOrUntenanted"
   tenants                              = [octopusdeploy_tenant.test.id]
 `, newName))
-	// The worker's instance role needs no account; the ECS attributes are removed. The shared target attributes
+	// The worker's instance role (the default) needs no account; the ECS attributes are removed. The shared target attributes
 	// (tenants, is_disabled, machine_policy_id, ...) keep their prior value when left out, as on every target type,
 	// so they are reset explicitly.
 	removed := awsEcsClusterDeploymentTargetConfig(space, fmt.Sprintf(`
@@ -89,7 +91,6 @@ func TestAccOctopusDeployAwsEcsClusterDeploymentTarget(t *testing.T) {
   roles                             = ["ecs"]
   cluster_name                      = "other-cluster"
   region                            = "ap-southeast-2"
-  use_instance_role                 = true
   is_disabled                       = false
   tenanted_deployment_participation = "Untenanted"
   tenants                           = []
@@ -130,6 +131,7 @@ func TestAccOctopusDeployAwsEcsClusterDeploymentTarget(t *testing.T) {
 					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "cluster_name", "other-cluster"),
 					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "region", "ap-southeast-2"),
 					resource.TestCheckResourceAttrPair(awsEcsClusterDeploymentTargetAddress, "account_id", "octopusdeploy_aws_openid_connect_account.test", "id"),
+					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "use_instance_role", "false"),
 					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "assume_role", "true"),
 					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "assumed_role_arn", "arn:aws:iam::123456789012:role/deployer"),
 					resource.TestCheckResourceAttr(awsEcsClusterDeploymentTargetAddress, "assumed_role_session", "octopus"),
@@ -183,11 +185,12 @@ func TestAccOctopusDeployAwsEcsClusterDeploymentTargetsDataSource(t *testing.T) 
 	space := NewTestSpace(t)
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	config := awsEcsClusterDeploymentTargetConfig(space, fmt.Sprintf(`
-  name         = "%s"
-  roles        = ["ecs"]
-  cluster_name = "my-cluster"
-  region       = "us-east-1"
-  account_id   = octopusdeploy_aws_account.test.id
+  name              = "%s"
+  roles             = ["ecs"]
+  cluster_name      = "my-cluster"
+  region            = "us-east-1"
+  use_instance_role = false
+  account_id        = octopusdeploy_aws_account.test.id
 `, name)) + `
 resource "octopusdeploy_cloud_region_deployment_target" "other" {
   name         = "other"
@@ -225,11 +228,12 @@ data "octopusdeploy_aws_ecs_cluster_deployment_targets" "found" {
 func TestAccOctopusDeployAwsEcsClusterDeploymentTargetDeletedOutsideTerraform(t *testing.T) {
 	space := NewTestSpace(t)
 	config := awsEcsClusterDeploymentTargetConfig(space, fmt.Sprintf(`
-  name         = "%s"
-  roles        = ["ecs"]
-  cluster_name = "my-cluster"
-  region       = "us-east-1"
-  account_id   = octopusdeploy_aws_account.test.id
+  name              = "%s"
+  roles             = ["ecs"]
+  cluster_name      = "my-cluster"
+  region            = "us-east-1"
+  use_instance_role = false
+  account_id        = octopusdeploy_aws_account.test.id
 `, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)))
 
 	testDeletedOutsideTerraform(t, config, awsEcsClusterDeploymentTargetAddress, deleteFromSpace(space.ID, awsEcsClusterDeploymentTargetAddress, "machines"))
