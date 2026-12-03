@@ -123,6 +123,117 @@ func TestAccProjectWithUpdate(t *testing.T) {
 	})
 }
 
+func TestAccProjectAdditionalSettings(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_project." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := func(projectAttributes string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_project" "donor" {
+				name             = "%[1]s-donor"
+				lifecycle_id     = "%[2]s"
+				project_group_id = "%[3]s"
+			}
+
+			resource "octopusdeploy_runbook" "donor" {
+				project_id = octopusdeploy_project.donor.id
+				name       = "Provision"
+			}
+
+			resource "octopusdeploy_project" "%[4]s" {
+				name             = "%[1]s"
+				lifecycle_id     = "%[2]s"
+				project_group_id = "%[3]s"
+				%[5]s
+			}`, name, space.LifecycleID, space.ProjectGroupID, localName, projectAttributes)
+	}
+	extensionSettings := func(suffix string, enabled bool) string {
+		return fmt.Sprintf(`
+				jira_service_management_extension_settings {
+					connection_id             = "jsm-connection-%[1]s"
+					is_enabled                = %[2]v
+					service_desk_project_name = "desk-%[1]s"
+				}
+
+				servicenow_extension_settings {
+					connection_id                       = "snow-connection-%[1]s"
+					is_enabled                          = %[2]v
+					is_state_automatically_transitioned = %[2]v
+					standard_change_template_name       = "template-%[1]s"
+				}`, suffix, enabled)
+	}
+	checkOnServer := func(template string, discrete bool, extensionCount int) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			project, err := projects.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if project.DeploymentChangesTemplate != template || project.IsDiscreteChannelRelease != discrete || len(project.ExtensionSettings) != extensionCount {
+				return fmt.Errorf("project on the server has template %q, discrete %v, %d extension settings",
+					project.DeploymentChangesTemplate, project.IsDiscreteChannelRelease, len(project.ExtensionSettings))
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`
+				deployment_changes_template = "first template"
+				is_discrete_channel_release = true` + extensionSettings("one", true)),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "deployment_changes_template", "first template"),
+					resource.TestCheckResourceAttr(prefix, "discrete_channel_release", "true"),
+					resource.TestCheckResourceAttr(prefix, "is_discrete_channel_release", "true"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.#", "1"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.connection_id", "jsm-connection-one"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.is_enabled", "true"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.service_desk_project_name", "desk-one"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.#", "1"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.connection_id", "snow-connection-one"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.is_enabled", "true"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.is_state_automatically_transitioned", "true"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.standard_change_template_name", "template-one"),
+					checkOnServer("first template", true, 2),
+				),
+			},
+			{
+				Config: config(`
+				deployment_changes_template = "second template"
+				is_discrete_channel_release = false` + extensionSettings("two", false)),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "deployment_changes_template", "second template"),
+					resource.TestCheckResourceAttr(prefix, "is_discrete_channel_release", "false"),
+					resource.TestCheckResourceAttr(prefix, "discrete_channel_release", "false"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.connection_id", "jsm-connection-two"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.is_enabled", "false"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.connection_id", "snow-connection-two"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.is_state_automatically_transitioned", "false"),
+					checkOnServer("second template", false, 2),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: config(""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.#", "0"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.#", "0"),
+					checkOnServer("second template", false, 0),
+				),
+			},
+		},
+	})
+}
+
 // Both attributes map to IsDiscreteChannelRelease. Changing one used to leave the other at its old planned
 // value, which failed with an inconsistent result after apply.
 func TestAccProjectDiscreteChannelRelease(t *testing.T) {
@@ -164,6 +275,124 @@ func TestAccProjectDiscreteChannelRelease(t *testing.T) {
 			{Config: config("discrete_channel_release = true"), Check: checks(true)},
 			{Config: config("discrete_channel_release = false"), Check: checks(false)},
 			{Config: config(""), Check: checks(false)},
+		},
+	})
+}
+
+// Ephemeral environment runbooks must belong to the project itself, so the test looks them up with
+// data sources to avoid a dependency cycle. The server ignores these fields on create, so they are set
+// on an update.
+func TestAccProjectProvisioningRunbooksAndClonedFrom(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_project." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := func(lookups string, projectAttributes string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_project" "donor" {
+				name             = "%[1]s-donor"
+				lifecycle_id     = "%[2]s"
+				project_group_id = "%[3]s"
+			}
+
+			resource "octopusdeploy_project" "%[4]s" {
+				name             = "%[1]s"
+				lifecycle_id     = "%[2]s"
+				project_group_id = "%[3]s"
+				%[5]s
+			}
+
+			resource "octopusdeploy_runbook" "setup" {
+				project_id = octopusdeploy_project.%[4]s.id
+				name       = "Setup environment"
+			}
+
+			resource "octopusdeploy_runbook" "teardown" {
+				project_id = octopusdeploy_project.%[4]s.id
+				name       = "Teardown environment"
+			}
+			%[6]s`, name, space.LifecycleID, space.ProjectGroupID, localName, projectAttributes, lookups)
+	}
+	lookups := `
+			data "octopusdeploy_runbooks" "setup" {
+				partial_name = "Setup environment"
+			}
+
+			data "octopusdeploy_runbooks" "teardown" {
+				partial_name = "Teardown environment"
+			}`
+	checkOnServer := func(provisioning, deprovisioning, clonedFrom string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			project, err := projects.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			attr := func(r, a string) string {
+				if r == "" {
+					return ""
+				}
+				return s.RootModule().Resources[r].Primary.Attributes[a]
+			}
+			want := []string{attr(provisioning, "id"), attr(deprovisioning, "id"), attr(clonedFrom, "id")}
+			got := []string{project.ProvisioningRunbookID, project.DeprovisioningRunbookID, project.ClonedFromProjectID}
+			for i := range want {
+				if got[i] != want[i] {
+					return fmt.Errorf("project on the server has provisioning/deprovisioning/cloned from %v, want %v", got, want)
+				}
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("", ""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr(prefix, "provisioning_runbook_id"),
+					resource.TestCheckNoResourceAttr(prefix, "cloned_from_project_id"),
+				),
+			},
+			{
+				Config: config(lookups, `
+				provisioning_runbook_id   = data.octopusdeploy_runbooks.setup.runbooks[0].id
+				deprovisioning_runbook_id = data.octopusdeploy_runbooks.teardown.runbooks[0].id
+				cloned_from_project_id    = octopusdeploy_project.donor.id`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "provisioning_runbook_id", "octopusdeploy_runbook.setup", "id"),
+					resource.TestCheckResourceAttrPair(prefix, "deprovisioning_runbook_id", "octopusdeploy_runbook.teardown", "id"),
+					resource.TestCheckResourceAttrPair(prefix, "cloned_from_project_id", "octopusdeploy_project.donor", "id"),
+					checkOnServer("octopusdeploy_runbook.setup", "octopusdeploy_runbook.teardown", "octopusdeploy_project.donor"),
+				),
+			},
+			{
+				Config: config(lookups, `
+				provisioning_runbook_id   = data.octopusdeploy_runbooks.teardown.runbooks[0].id
+				deprovisioning_runbook_id = data.octopusdeploy_runbooks.setup.runbooks[0].id
+				cloned_from_project_id    = octopusdeploy_project.donor.id`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "provisioning_runbook_id", "octopusdeploy_runbook.teardown", "id"),
+					resource.TestCheckResourceAttrPair(prefix, "deprovisioning_runbook_id", "octopusdeploy_runbook.setup", "id"),
+					checkOnServer("octopusdeploy_runbook.teardown", "octopusdeploy_runbook.setup", "octopusdeploy_project.donor"),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: config(lookups, ""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr(prefix, "provisioning_runbook_id"),
+					resource.TestCheckNoResourceAttr(prefix, "deprovisioning_runbook_id"),
+					resource.TestCheckNoResourceAttr(prefix, "cloned_from_project_id"),
+					checkOnServer("", "", ""),
+				),
+			},
 		},
 	})
 }
