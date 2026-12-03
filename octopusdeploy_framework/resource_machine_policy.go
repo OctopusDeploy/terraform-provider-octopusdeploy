@@ -195,8 +195,9 @@ func expandMachinePolicy(model *schemas.MachinePolicyResourceModel) *machinepoli
 		machinePolicy.ConnectionRetryCountLimit = int32(v)
 	}
 
-	if v := model.ConnectionRetrySleepInterval.ValueInt64(); v != 0 {
-		machinePolicy.ConnectionRetrySleepInterval = time.Duration(v)
+	// Zero is a valid sleep interval, so a known value is always sent.
+	if !model.ConnectionRetrySleepInterval.IsNull() && !model.ConnectionRetrySleepInterval.IsUnknown() {
+		machinePolicy.ConnectionRetrySleepInterval = time.Duration(model.ConnectionRetrySleepInterval.ValueInt64())
 	}
 
 	if v := model.ConnectionRetryTimeLimit.ValueInt64(); v != 0 {
