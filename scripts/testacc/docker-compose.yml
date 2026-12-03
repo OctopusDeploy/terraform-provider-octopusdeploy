@@ -33,7 +33,8 @@ services:
       ADMIN_API_KEY: "API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345"
       ADMIN_USERNAME: "admin"
       ADMIN_PASSWORD: "Password01!"
-      OCTOPUS_SERVER_BASE64_LICENSE: "${LICENSE:?Set LICENSE to a base64 encoded Octopus license}"
+      # Optional here so `down`, `ps` and `logs` work without it. `make testacc-up` checks it.
+      OCTOPUS_SERVER_BASE64_LICENSE: "${LICENSE:-}"
       ENABLE_USAGE: "N"
       # Both speed up first start. The key is generated per run by `make testacc-up` and CI.
       MASTER_KEY: "${OCTOTESTMASTERKEY:-}"
