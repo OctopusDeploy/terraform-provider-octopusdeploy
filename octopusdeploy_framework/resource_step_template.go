@@ -11,6 +11,7 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -328,8 +329,14 @@ func mapStepTemplateParametersFromState(stateParameters []schemas.StepTemplatePa
 		value := core.NewPropertyValue(defaultValue, isSensitive)
 		templateParameter.DefaultValue = &value
 
-		// Confirm unique Id
+		// The server replaces an empty id with a new one, which would not match the planned value.
 		id := val.ID.ValueString()
+		if id == "" {
+			diags.AddError("Empty parameter id", fmt.Sprintf("parameter %q has an empty id. The server would replace it with a new id, so set id to a UUID, for example %s.", val.Name.ValueString(), uuid.New()))
+			continue
+		}
+
+		// Confirm unique Id
 		if _, ok := paramIDMap[id]; ok {
 			diags.AddError("ID conflict", fmt.Sprintf("conflicting UUID's within parameters list: %s", id))
 		}

@@ -5,7 +5,6 @@ import (
 	"regexp"
 
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
-	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
@@ -583,12 +582,11 @@ func GetStepTemplateParameterResourceSchema(resourceType string) resourceSchema.
 						stringplanmodifier.UseStateForUnknown(),
 					},
 				},
+				// The server stores any id as sent, and templates installed from the community library have empty
+				// ids, so the format is not validated. Empty and duplicate ids are rejected when applying.
 				"id": resourceSchema.StringAttribute{
 					Description: "The id for the property.",
 					Required:    true,
-					Validators: []validator.String{
-						stringvalidator.RegexMatches(regexp.MustCompile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"), fmt.Sprintf("must be a valid UUID, unique within this list. Here is one you could use: %s.\nExpect uuid", uuid.New())),
-					},
 				},
 				"label": resourceSchema.StringAttribute{
 					Description: "The label shown beside the parameter when presented in the deployment process. Example: `Server name`.",

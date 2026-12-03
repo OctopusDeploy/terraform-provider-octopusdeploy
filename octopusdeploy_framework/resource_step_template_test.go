@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"regexp"
 	"testing"
 )
 
@@ -423,6 +424,77 @@ func TestAccOctopusStepTemplateImportCreatedOutsideTerraform(t *testing.T) {
 			{
 				Config:   config,
 				PlanOnly: true,
+			},
+		},
+	})
+}
+
+// Templates installed from the community library keep the library's empty parameter ids. Such a template must
+// import, and an apply that would send the empty ids (which the server replaces) must fail before calling the API.
+func TestAccOctopusStepTemplateImportWithEmptyParameterIDs(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_step_template." + localName
+	const communityTemplateName = "HTTP - Invoke URL"
+
+	community, err := octoClient.CommunityActionTemplates.GetByName(communityTemplateName)
+	if err != nil || community == nil {
+		forceCommunityStepTemplateRefresh()
+		community, err = octoClient.CommunityActionTemplates.GetByName(communityTemplateName)
+	}
+	if err != nil || community == nil {
+		t.Skipf("community step template %q is not available: %v", communityTemplateName, err)
+	}
+
+	// The client validates ActionType, which the library listing does not fill; the server ignores it.
+	community.ActionType = "placeholder"
+	installed, err := octoClient.CommunityActionTemplates.InstallToSpace(*community, space.ID)
+	if err != nil {
+		t.Fatalf("install community step template: %s", err)
+	}
+	template, err := actiontemplates.GetByID(space.Client, space.ID, installed.GetID())
+	if err != nil {
+		t.Fatalf("read installed step template: %s", err)
+	}
+	if len(template.Parameters) != 1 || template.Parameters[0].ID != "" {
+		t.Fatalf("expected one parameter with an empty id, got %+v", template.Parameters)
+	}
+
+	config := space.ProviderConfig() + fmt.Sprintf(`
+		resource "octopusdeploy_step_template" "%s" {
+			name            = "%s"
+			action_type     = "%s"
+			step_package_id = "%s"
+			packages        = []
+			parameters      = [{
+				id   = ""
+				name = "%s"
+			}]
+			properties = {}
+		}`, localName, template.Name, template.ActionType, template.ActionType, template.Parameters[0].Name)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config:             config,
+				ResourceName:       prefix,
+				ImportState:        true,
+				ImportStatePersist: true,
+				ImportStateId:      template.GetID(),
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					attrs := states[0].Attributes
+					if attrs["parameters.#"] != "1" || attrs["parameters.0.id"] != "" || attrs["parameters.0.name"] != template.Parameters[0].Name {
+						return fmt.Errorf("unexpected imported parameters: %v", attrs)
+					}
+					return nil
+				},
+			},
+			{
+				// The config differs from the template, so this applies an update, which must stop before the API.
+				Config:      config,
+				ExpectError: regexp.MustCompile(`empty id`),
 			},
 		},
 	})

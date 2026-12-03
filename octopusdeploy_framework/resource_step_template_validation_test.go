@@ -7,6 +7,9 @@ import (
 
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -171,5 +174,60 @@ func TestValidateStepTemplateParameters_NonSensitiveWithSensitiveValue(t *testin
 
 	if !found {
 		t.Error("expected diagnostic detail to mention Octopus.ControlType, default_sensitive_value, and default_value")
+	}
+}
+
+// The server stores any parameter Id as sent, and keeps an empty Id on templates installed from the community
+// library, so the id attribute must accept these values.
+func TestStepTemplateParameterIDValidatorAcceptsServerValues(t *testing.T) {
+	idAttribute, ok := schemas.GetStepTemplateParameterResourceSchema("step template").NestedObject.Attributes["id"].(resourceSchema.StringAttribute)
+	if !ok {
+		t.Fatal("parameters id is not a string attribute")
+	}
+
+	for _, value := range []string{"", "621e1584-cdf3-4b67-9204-fc82430c908c", "ABCDEF01-2345-6789-ABCD-EF0123456789", "abc"} {
+		for _, v := range idAttribute.Validators {
+			response := &validator.StringResponse{}
+			v.ValidateString(context.Background(), validator.StringRequest{
+				Path:        path.Root("parameters").AtListIndex(0).AtName("id"),
+				ConfigValue: types.StringValue(value),
+			}, response)
+			if response.Diagnostics.HasError() {
+				t.Errorf("id %q was rejected: %v", value, response.Diagnostics)
+			}
+		}
+	}
+}
+
+func TestMapStepTemplateParametersFromStateIDs(t *testing.T) {
+	parameter := func(id, name string) schemas.StepTemplateParameterType {
+		return schemas.StepTemplateParameterType{
+			ID:                    types.StringValue(id),
+			Name:                  types.StringValue(name),
+			DefaultValue:          types.StringValue(""),
+			DefaultSensitiveValue: types.StringNull(),
+			DisplaySettings:       types.MapNull(types.StringType),
+		}
+	}
+
+	parameters, diags := mapStepTemplateParametersFromState([]schemas.StepTemplateParameterType{parameter("abc", "A"), parameter("ABCDEF01-2345-6789-ABCD-EF0123456789", "B")})
+	if diags.HasError() {
+		t.Fatalf("non-UUID ids were rejected: %v", diags)
+	}
+	if parameters[0].ID != "abc" || parameters[1].ID != "ABCDEF01-2345-6789-ABCD-EF0123456789" {
+		t.Errorf("ids were not sent as configured: %q, %q", parameters[0].ID, parameters[1].ID)
+	}
+
+	// The server replaces an empty id with a new one, which would not match the planned value.
+	_, diags = mapStepTemplateParametersFromState([]schemas.StepTemplateParameterType{parameter("", "A"), parameter("", "B")})
+	if !diags.HasError() || !strings.Contains(diags.Errors()[0].Detail(), "empty id") {
+		t.Errorf("expected an empty id error, got: %v", diags)
+	} else if strings.Contains(diags.Errors()[0].Summary(), "ID conflict") {
+		t.Errorf("empty ids should not be reported as a conflict: %v", diags)
+	}
+
+	_, diags = mapStepTemplateParametersFromState([]schemas.StepTemplateParameterType{parameter("abc", "A"), parameter("abc", "B")})
+	if !diags.HasError() {
+		t.Error("expected duplicate ids to be rejected")
 	}
 }
