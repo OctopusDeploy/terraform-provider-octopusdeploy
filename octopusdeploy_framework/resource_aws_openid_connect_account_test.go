@@ -265,3 +265,69 @@ resource "octopusdeploy_aws_openid_connect_account" "%s" {
 		},
 	})
 }
+
+// session_duration = 0 is not sent, so the server stores its default. As in 1.22.1, state keeps the configured 0, and
+// removing the attribute keeps the current value.
+func TestAccOctopusDeployAWSOpenIDConnectAccountZeroSessionDuration(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_aws_openid_connect_account." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+
+	config := func(sessionDuration string) string {
+		return providerSpaceConfig(space.ID) + fmt.Sprintf(`
+resource "octopusdeploy_aws_openid_connect_account" "%s" {
+  name     = "%s"
+  space_id = "%s"
+  role_arn = "arn:aws:iam::123456789012:role/test-role"
+  %s
+}`, localName, name, space.ID, sessionDuration)
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAWSOpenIDConnectAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("session_duration = 0"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "session_duration", "0"),
+					testAccAWSOpenIDConnectAccountServerSessionDuration(prefix, "3600"),
+				),
+			},
+			{
+				Config: config("session_duration = 7200"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "session_duration", "7200"),
+					testAccAWSOpenIDConnectAccountServerSessionDuration(prefix, "7200"),
+				),
+			},
+			{
+				Config: config("session_duration = 0"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "session_duration", "0"),
+					testAccAWSOpenIDConnectAccountServerSessionDuration(prefix, "3600"),
+				),
+			},
+			{
+				Config:   config(""),
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
+func testAccAWSOpenIDConnectAccountServerSessionDuration(prefix string, expected string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs := s.RootModule().Resources[prefix]
+		account, err := accounts.GetByID(octoClient, rs.Primary.Attributes["space_id"], rs.Primary.ID)
+		if err != nil {
+			return err
+		}
+		if actual := account.(*accounts.AwsOIDCAccount).SessionDuration; actual != expected {
+			return fmt.Errorf("expected the server's session duration to be %q, got %q", expected, actual)
+		}
+		return nil
+	}
+}

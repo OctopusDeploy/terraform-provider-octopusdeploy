@@ -65,6 +65,21 @@ resource "octopusdeploy_aws_openid_connect_account" "account" {
 	}, awsOpenIDConnectAccountRollbackPlanChecks()...)
 }
 
+// session_duration = 0 is not sent, so the server stores its default. Both 1.22.1 and this build keep 0 in state.
+func TestAwsOpenIDConnectAccountResource_UpgradeFromSDK_ToPluginFramework_ZeroSessionDuration(t *testing.T) {
+	useRegistryProviders(t)
+
+	space := NewTestSpace(t)
+	testAccountMigrationWithoutTFAcc(t, "octopusdeploy_aws_openid_connect_account", func(name string) string {
+		return providerSpaceConfig(space.ID) + fmt.Sprintf(`
+resource "octopusdeploy_aws_openid_connect_account" "account" {
+  name             = "%s"
+  role_arn         = "arn:aws:iam::123456789012:role/migration-test"
+  session_duration = 0
+}`, name)
+	})
+}
+
 // custom_claims = {} is left out: 1.22.1 stores it as null, so this build plans a one-time update from null to {}.
 func TestAwsOpenIDConnectAccountResource_UpgradeFromSDK_ToPluginFramework_ZeroValues(t *testing.T) {
 	useRegistryProviders(t)

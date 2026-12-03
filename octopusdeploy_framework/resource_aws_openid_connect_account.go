@@ -181,7 +181,10 @@ func flattenAwsOpenIDConnectAccount(account *accounts.AwsOIDCAccount, model sche
 	model.TenantTags = flattenAccountStringList(account.GetTenantTags(), model.TenantTags)
 
 	// The API models the session duration as a string. Like the SDK, keep the current value if it is not a number.
-	if sessionDuration, err := strconv.Atoi(account.SessionDuration); err == nil {
+	// A configured 0 is not sent, so the server stores its default; keep 0 then, as 1.22.1 stored it.
+	keepZero := !model.SessionDuration.IsNull() && !model.SessionDuration.IsUnknown() && model.SessionDuration.ValueInt64() == 0 &&
+		account.SessionDuration == awsOpenIDConnectAccountDefaultSessionDuration
+	if sessionDuration, err := strconv.Atoi(account.SessionDuration); err == nil && !keepZero {
 		model.SessionDuration = types.Int64Value(int64(sessionDuration))
 	} else if model.SessionDuration.IsUnknown() {
 		model.SessionDuration = types.Int64Null()
@@ -189,3 +192,6 @@ func flattenAwsOpenIDConnectAccount(account *accounts.AwsOIDCAccount, model sche
 
 	return model
 }
+
+// awsOpenIDConnectAccountDefaultSessionDuration is the session duration Octopus Server stores when none is sent.
+const awsOpenIDConnectAccountDefaultSessionDuration = "3600"
