@@ -25,6 +25,7 @@ type platformHubProcessTemplateTestConfig struct {
 	script            string
 	extraStep         bool
 	changeDescription string
+	deleteAllVersions bool
 	// accountAddress and environmentAddress add a scoped account parameter when set.
 	accountAddress     string
 	environmentAddress string
@@ -54,6 +55,9 @@ func (c platformHubProcessTemplateTestConfig) hcl() string {
 	}
 	if c.icon {
 		optional += "  icon = { id = \"rocket\", color = \"#3CA4F3\" }\n"
+	}
+	if c.deleteAllVersions {
+		optional += "  delete_all_versions = true\n"
 	}
 
 	accountParameter := ""
@@ -449,13 +453,16 @@ func TestAccPlatformHubProcessTemplateProtectedBranch(t *testing.T) {
 	})
 }
 
-// Destroying a template that was shared outside Terraform unshares it before deleting it.
-func TestAccPlatformHubProcessTemplateDestroyUnshares(t *testing.T) {
+// Without the retiring-templates-and-policies feature toggle, destroying a template that was shared outside Terraform
+// deletes its file and leaves it shared: Terraform never unshares on destroy.
+func TestAccPlatformHubProcessTemplateDestroyLeavesShare(t *testing.T) {
 	t.Parallel()
+	skipIfPlatformHubRetiring(t)
 	branch := usePlatformHubGitea(t)
 	space := NewTestSpace(t)
 
 	template := newPlatformHubProcessTemplateTestConfig(branch)
+	template.changeDescription = "Template " + template.localName
 	var slug string
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { TestAccPreCheck(t) },
@@ -465,7 +472,15 @@ func TestAccPlatformHubProcessTemplateDestroyUnshares(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "returned 404") {
 				return fmt.Errorf("expected process template %s to be deleted from %s: %v", slug, branch, err)
 			}
-			return testPlatformHubProcessTemplateSharing(&slug, nil, false)(nil)
+			// The deletion is committed with change_description.
+			commits, err := giteaCommitMessages(platformHubGiteaRepository, branch, platformHubProcessTemplateFilePath(slug))
+			if err != nil {
+				return err
+			}
+			if len(commits) == 0 || commits[0] != template.changeDescription {
+				return fmt.Errorf("commits changing the template file are %q, want the newest to be %q", commits, template.changeDescription)
+			}
+			return testPlatformHubProcessTemplateSharing(&slug, []string{space.ID}, false)(nil)
 		},
 		Steps: []resource.TestStep{
 			{
@@ -476,14 +491,22 @@ func TestAccPlatformHubProcessTemplateDestroyUnshares(t *testing.T) {
 						if slug, err = platformHubProcessTemplateSlug(s, template.address()); err != nil {
 							return err
 						}
-						return sendAPIJSON(http.MethodPost, "/api/platformhub/"+url.PathEscape(branch)+"/processtemplates/"+slug+"/share",
-							map[string]any{"GitRef": branch, "Slug": slug, "IndividuallySharedSpaceIds": []string{space.ID}, "ShareToAllSpaces": false}, nil)
+						return sharePlatformHubProcessTemplate(branch, slug, space.ID)
 					},
 					testPlatformHubProcessTemplateSharing(&slug, []string{space.ID}, false),
 				),
 			},
 		},
 	})
+}
+
+// sharePlatformHubProcessTemplate shares a template with spaces outside Terraform. No spaces unshares it.
+func sharePlatformHubProcessTemplate(gitRef string, slug string, spaceIDs ...string) error {
+	if spaceIDs == nil {
+		spaceIDs = []string{}
+	}
+	return sendAPIJSON(http.MethodPost, "/api/platformhub/"+url.PathEscape(gitRef)+"/processtemplates/"+slug+"/share",
+		map[string]any{"GitRef": gitRef, "Slug": slug, "IndividuallySharedSpaceIds": spaceIDs, "ShareToAllSpaces": false}, nil)
 }
 
 type platformHubProcessTemplateSharing struct {

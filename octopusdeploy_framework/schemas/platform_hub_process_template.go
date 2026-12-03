@@ -27,6 +27,7 @@ type PlatformHubProcessTemplateModel struct {
 	Parameters        []PlatformHubProcessTemplateParameterModel `tfsdk:"parameters"`
 	Steps             []PlatformHubProcessTemplateStepModel      `tfsdk:"steps"`
 	ChangeDescription types.String                               `tfsdk:"change_description"`
+	DeleteAllVersions types.Bool                                 `tfsdk:"delete_all_versions"`
 
 	ResourceModel
 }
@@ -155,8 +156,12 @@ func (p PlatformHubProcessTemplateSchema) GetResourceSchema() resourceSchema.Sch
 			"Steps use the attributes of `octopusdeploy_process_step`; not supported yet are child steps (a step with more than one action), " +
 			"step conditions on environments, channels or tenant tags, container images, Git dependencies and step slugs (Octopus makes them from the step name). " +
 			"Publish versions with `octopusdeploy_platform_hub_process_template_version` and share the template with spaces with " +
-			"`octopusdeploy_platform_hub_process_template_share`. Destroying this resource unshares the template, if it is shared, and deletes its file " +
-			"from the branch; versions published from it stay in Octopus, since they cannot be deleted.",
+			"`octopusdeploy_platform_hub_process_template_share`. " +
+			"Destroying this resource deletes the template from the branch the way Octopus does, and never unshares it. " +
+			"With the `retiring-templates-and-policies` feature toggle on, Octopus deletes the file and the versions published from the branch, " +
+			"and refuses while the template is shared with any space or used by projects or project templates: destroy the " +
+			"`octopusdeploy_platform_hub_process_template_share` first (Terraform does this when it refers to this resource's `slug`). " +
+			"Without the toggle, Octopus only deletes the file: the template stays shared and its published versions stay in Octopus, and Terraform warns about both.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id": util.ResourceString().
 				Computed().
@@ -277,7 +282,15 @@ func (p PlatformHubProcessTemplateSchema) GetResourceSchema() resourceSchema.Sch
 			},
 			"change_description": util.ResourceString().
 				Optional().
-				Description("The commit message for the commits that create and update the template. Octopus writes its own message when not set, and for the commit that deletes the template on destroy. Changing only this does not make a commit.").
+				Description("The commit message for the commits Terraform makes, including the one that deletes the template on destroy. Octopus writes its own message when not set. Changing only this does not make a commit.").
+				Build(),
+			"delete_all_versions": util.ResourceBool().
+				Optional().
+				Computed().
+				Default(false).
+				Description("Whether destroying the template also deletes the versions published from other branches, tags and commits, including deleted branches and tags, and not only those published from `git_ref`. " +
+					"Octopus only allows it when `git_ref` is the default branch and the `retiring-templates-and-policies` feature toggle is on, and fails the destroy otherwise. " +
+					"Apply the change before destroying; changing only this does not make a commit.").
 				Build(),
 		},
 	}

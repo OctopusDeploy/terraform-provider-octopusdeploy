@@ -114,6 +114,10 @@ func (r *platformHubProcessTemplateResource) Read(ctx context.Context, req resou
 
 	prior := state
 	state.ID = types.StringValue(platformHubPolicyID(state.GitRef.ValueString(), state.Slug.ValueString()))
+	// Imported templates and state from before delete_all_versions have no value.
+	if state.DeleteAllVersions.IsNull() {
+		state.DeleteAllVersions = types.BoolValue(false)
+	}
 	resp.Diagnostics.Append(setPlatformHubProcessTemplate(&state, processTemplate, prior)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -129,9 +133,10 @@ func (r *platformHubProcessTemplateResource) Update(ctx context.Context, req res
 	plan.Slug = state.Slug
 	plan.ID = types.StringValue(platformHubPolicyID(plan.GitRef.ValueString(), state.Slug.ValueString()))
 
-	// A change to change_description alone has nothing to commit.
+	// A change to change_description or delete_all_versions alone has nothing to commit.
 	unchanged := plan
 	unchanged.ChangeDescription = state.ChangeDescription
+	unchanged.DeleteAllVersions = state.DeleteAllVersions
 	if reflect.DeepEqual(unchanged, state) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
@@ -163,39 +168,32 @@ func (r *platformHubProcessTemplateResource) Delete(ctx context.Context, req res
 	gitRef := state.GitRef.ValueString()
 	slug := state.Slug.ValueString()
 
-	// Octopus cannot unshare a template once its file is gone, so unshare first.
-	sharing, err := platformhubprocesstemplates.GetSharingConfiguration(r.Client, slug)
-	if err != nil {
-		resp.Diagnostics.AddError("Error reading the sharing of Platform Hub process template", err.Error())
-		return
-	}
-	if sharing.SharedToAllSpaces || len(sharing.IndividuallySharedSpaceIDs) > 0 {
-		_, err := platformhubprocesstemplates.ShareWithSpaces(r.Client, platformhubprocesstemplates.Share{GitRef: gitRef, Slug: slug})
-		switch {
-		case isNotFound(err):
-			resp.Diagnostics.AddWarning("Platform Hub process template is still shared",
-				fmt.Sprintf("Process template %q is no longer on branch %q, so Octopus cannot unshare it. Its published versions stay shared.", slug, gitRef))
-		case err != nil:
-			resp.Diagnostics.AddError("Error unsharing Platform Hub process template before deleting it", err.Error())
-			return
-		default:
-			resp.Diagnostics.AddWarning("Platform Hub process template unshared",
-				fmt.Sprintf("Process template %q was shared with spaces, so it was unshared before being deleted from branch %q. "+
-					"Sharing applies to the template slug on every branch.", slug, gitRef))
-		}
-	}
-
-	// change_description describes the configured content, so the deletion gets Octopus's own commit message.
-	err = platformhubprocesstemplates.Delete(r.Client, gitRef, slug, platformhubprocesstemplates.DeleteOptions{})
+	// Octopus decides what a delete removes (see the resource description), so its refusals are reported as they are.
+	// A template that is already gone is not an error.
+	err := platformhubprocesstemplates.Delete(r.Client, gitRef, slug, platformhubprocesstemplates.DeleteOptions{
+		ChangeDescription: state.ChangeDescription.ValueString(),
+		DeleteAllVersions: state.DeleteAllVersions.ValueBool(),
+	})
 	if err != nil && !isNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting Platform Hub process template", platformHubGitWriteError(gitRef, err))
 		return
 	}
 
+	// Without the retiring-templates-and-policies feature toggle Octopus only deletes the file. With it, versions
+	// published from other branches, tags and commits stay unless delete_all_versions is set.
+	sharing, err := platformhubprocesstemplates.GetSharingConfiguration(r.Client, slug)
+	if err == nil && (sharing.SharedToAllSpaces || len(sharing.IndividuallySharedSpaceIDs) > 0) {
+		resp.Diagnostics.AddWarning("Platform Hub process template is still shared",
+			fmt.Sprintf("Process template %q was deleted from branch %q but is still shared, so spaces can still use its published versions. "+
+				"Octopus only removes the file when the retiring-templates-and-policies feature toggle is off. "+
+				"Unshare it with octopusdeploy_platform_hub_process_template_share or in the Platform Hub UI.", slug, gitRef))
+	}
 	versions, err := platformhubprocesstemplates.ListVersions(r.Client, platformhubprocesstemplates.VersionsQuery{Slug: slug, Take: 1})
 	if err == nil && len(versions) > 0 {
 		resp.Diagnostics.AddWarning("Published versions of the Platform Hub process template remain",
-			fmt.Sprintf("Process template %q was deleted from branch %q, but Octopus cannot delete its published versions, so they stay in Octopus.", slug, gitRef))
+			fmt.Sprintf("Process template %q was deleted from branch %q, but published versions of it remain in Octopus. "+
+				"With the retiring-templates-and-policies feature toggle on, Octopus deletes the versions published from the branch, "+
+				"and with delete_all_versions on the default branch every version; without the toggle it deletes none.", slug, gitRef))
 	}
 }
 
