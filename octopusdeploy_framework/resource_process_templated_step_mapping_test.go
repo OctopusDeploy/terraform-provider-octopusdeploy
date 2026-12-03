@@ -7,6 +7,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/actiontemplates"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/deployments"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
@@ -35,4 +36,32 @@ func TestMapTemplatedActionPropertiesToStateKeepsBooleanCasing(t *testing.T) {
 	assert.Equal(t, types.StringValue("True"), elements["Octopus.Action.RunOnServer"])
 	// Only boolean-like values keep the configured casing.
 	assert.Equal(t, types.StringValue("value"), elements["Custom.Text"])
+}
+
+// The templated child step mapping used to skip name and condition, so an import left them unset.
+func TestMapProcessTemplatedChildStepActionToStateSetsNameAndCondition(t *testing.T) {
+	ctx := context.Background()
+	template := &actiontemplates.ActionTemplate{Properties: map[string]core.PropertyValue{}}
+	action := deployments.NewDeploymentAction("Child", "Octopus.Script")
+	action.SetID("00000000-0000-0000-0000-000000000002")
+	action.Condition = "Variable"
+	action.Properties = map[string]core.PropertyValue{
+		"Octopus.Action.Template.Id":      core.NewPropertyValue("ActionTemplates-1", false),
+		"Octopus.Action.Template.Version": core.NewPropertyValue("1", false),
+	}
+	parent := deployments.NewDeploymentStep("Parent")
+	parent.SetID("00000000-0000-0000-0000-000000000001")
+	parent.Actions = []*deployments.DeploymentAction{deployments.NewDeploymentAction("Parent", "Octopus.Script"), action}
+	process := &deployments.DeploymentProcess{SpaceID: "Spaces-1", ProjectID: "Projects-1", Steps: []*deployments.DeploymentStep{parent}}
+	process.SetID("deploymentprocess-Projects-1")
+
+	state := schemas.ProcessTemplatedChildStepResourceModel{
+		Parameters:          types.MapNull(types.StringType),
+		ExecutionProperties: types.MapNull(types.StringType),
+	}
+	diags := mapProcessTemplatedChildStepActionToState(ctx, deploymentProcessWrapper{process}, parent, action, template, &state)
+	require.False(t, diags.HasError(), "%v", diags)
+
+	assert.Equal(t, types.StringValue("Child"), state.Name)
+	assert.Equal(t, types.StringValue("Variable"), state.Condition)
 }
