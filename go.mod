@@ -3,7 +3,7 @@ module github.com/OctopusDeploy/terraform-provider-octopusdeploy
 go 1.26.0
 
 require (
-	github.com/OctopusDeploy/go-octopusdeploy/v2 v2.124.1
+	github.com/OctopusDeploy/go-octopusdeploy/v2 v2.124.2-0.20261203030703-2808fc630154
 	github.com/OctopusSolutionsEngineering/OctopusTerraformTestFramework v1.0.2
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/terraform-plugin-docs v0.25.0
@@ -154,5 +154,3 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v2 v2.3.0 // indirect
 )
-
-replace github.com/OctopusDeploy/go-octopusdeploy/v2 => /Users/isaaccalligeros/Desktop/source/go-octopusdeploy
