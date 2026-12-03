@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/filters"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/triggers"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -186,6 +187,101 @@ func TestAccOctopusDeployProjectScheduledTriggerContinuousDailySchedule(t *testi
 				ResourceName:      everyMinute,
 				ImportState:       true,
 				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
+// The schedule validators ignore case, so lowercase values must create the intended schedule and state keeps the
+// configured values.
+func TestAccOctopusDeployProjectScheduledTriggerLowercaseScheduleValues(t *testing.T) {
+	space := NewTestSpace(t)
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	dependencies := testAccProjectScheduledTriggerDependencies(space.ID, "lifecycle", name, "group", name, "project", name, name, "environment", name, name)
+	continuous := "octopusdeploy_project_scheduled_trigger.continuous"
+	monthly := "octopusdeploy_project_scheduled_trigger.monthly"
+	config := dependencies + fmt.Sprintf(`
+	resource "octopusdeploy_project_scheduled_trigger" "continuous" {
+		name       = "%[1]s continuous"
+		space_id   = "%[2]s"
+		project_id = octopusdeploy_project.project.id
+
+		deploy_new_release_action {
+			destination_environment_id = octopusdeploy_environment.environment.id
+		}
+
+		continuous_daily_schedule {
+			interval      = "oncehourly"
+			hour_interval = 3
+			run_after     = "2024-01-01T08:00:00"
+			run_until     = "2024-01-01T18:00:00"
+			days_of_week  = ["monday", "FRIDAY"]
+		}
+	}
+
+	resource "octopusdeploy_project_scheduled_trigger" "monthly" {
+		name       = "%[1]s monthly"
+		space_id   = "%[2]s"
+		project_id = octopusdeploy_project.project.id
+
+		deploy_new_release_action {
+			destination_environment_id = octopusdeploy_environment.environment.id
+		}
+
+		days_per_month_schedule {
+			start_time            = "2024-01-01T08:00:00"
+			monthly_schedule_type = "dayofmonth"
+			day_number_of_month   = "2"
+			day_of_week           = "tuesday"
+		}
+	}`, name, space.ID)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccProjectScheduledTriggerCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(continuous, "continuous_daily_schedule.0.interval", "oncehourly"),
+					resource.TestCheckResourceAttr(continuous, "continuous_daily_schedule.0.days_of_week.0", "monday"),
+					resource.TestCheckResourceAttr(continuous, "continuous_daily_schedule.0.days_of_week.1", "FRIDAY"),
+					resource.TestCheckResourceAttr(monthly, "days_per_month_schedule.0.monthly_schedule_type", "dayofmonth"),
+					resource.TestCheckResourceAttr(monthly, "days_per_month_schedule.0.day_of_week", "tuesday"),
+					func(s *terraform.State) error {
+						trigger, err := triggers.GetById(octoClient, space.ID, s.RootModule().Resources[continuous].Primary.ID)
+						if err != nil {
+							return err
+						}
+						filter := trigger.Filter.(*filters.ContinuousDailyScheduledTriggerFilter)
+						if filter.Interval == nil || *filter.Interval != filters.OnceHourly {
+							return fmt.Errorf("expected interval OnceHourly, got %v", filter.Interval)
+						}
+						if fmt.Sprint(filter.Days) != fmt.Sprint([]filters.Weekday{filters.Monday, filters.Friday}) {
+							return fmt.Errorf("expected days Monday and Friday, got %v", filter.Days)
+						}
+						return nil
+					},
+					func(s *terraform.State) error {
+						trigger, err := triggers.GetById(octoClient, space.ID, s.RootModule().Resources[monthly].Primary.ID)
+						if err != nil {
+							return err
+						}
+						filter := trigger.Filter.(*filters.DaysPerMonthScheduledTriggerFilter)
+						if filter.MonthlySchedule != filters.DayOfMonth {
+							return fmt.Errorf("expected monthly schedule DayOfMonth, got %v", filter.MonthlySchedule)
+						}
+						if filter.Day == nil || *filter.Day != filters.Tuesday {
+							return fmt.Errorf("expected day Tuesday, got %v", filter.Day)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
 			},
 		},
 	})

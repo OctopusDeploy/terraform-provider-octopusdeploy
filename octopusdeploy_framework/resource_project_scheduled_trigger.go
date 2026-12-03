@@ -4,6 +4,7 @@ import (
 	"context"
 	goerrors "errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/actions"
@@ -197,7 +198,12 @@ func expandProjectScheduledTrigger(data *schemas.ProjectScheduledTriggerResource
 			return nil, err
 		}
 
-		onceDailyFilter := filters.NewOnceDailyScheduledTriggerFilter(expandWeekdays(s.DaysOfWeek), startTime)
+		days, err := expandWeekdays(s.DaysOfWeek)
+		if err != nil {
+			return nil, err
+		}
+
+		onceDailyFilter := filters.NewOnceDailyScheduledTriggerFilter(days, startTime)
 		onceDailyFilter.TimeZone = timezone
 		filter = onceDailyFilter
 	}
@@ -208,7 +214,14 @@ func expandProjectScheduledTrigger(data *schemas.ProjectScheduledTriggerResource
 		}
 
 		s := data.ContinuousDailySchedule[0]
-		interval, _ := filters.DailyScheduledIntervalString(s.Interval.ValueString())
+		interval, err := parseEnumIgnoringCase("interval", s.Interval.ValueString(), filters.DailyScheduledIntervalValues())
+		if err != nil {
+			return nil, err
+		}
+		days, err := expandWeekdays(s.DaysOfWeek)
+		if err != nil {
+			return nil, err
+		}
 		runAfter, err := time.Parse(filters.RFC3339NanoNoZone, s.RunAfter.ValueString())
 		if err != nil {
 			return nil, err
@@ -218,7 +231,7 @@ func expandProjectScheduledTrigger(data *schemas.ProjectScheduledTriggerResource
 			return nil, err
 		}
 
-		continuousDailyFilter := filters.NewContinuousDailyScheduledTriggerFilter(expandWeekdays(s.DaysOfWeek), timezone)
+		continuousDailyFilter := filters.NewContinuousDailyScheduledTriggerFilter(days, timezone)
 		continuousDailyFilter.Interval = &interval
 		continuousDailyFilter.RunAfter = &runAfter
 		continuousDailyFilter.RunUntil = &runUntil
@@ -241,12 +254,18 @@ func expandProjectScheduledTrigger(data *schemas.ProjectScheduledTriggerResource
 
 		s := data.DaysPerMonthSchedule[0]
 		startTime, _ := time.Parse(filters.RFC3339NanoNoZone, s.StartTime.ValueString())
-		monthlyScheduleType, _ := filters.MonthlyScheduleString(s.MonthlyScheduleType.ValueString())
+		monthlyScheduleType, err := parseEnumIgnoringCase("monthly_schedule_type", s.MonthlyScheduleType.ValueString(), filters.MonthlyScheduleValues())
+		if err != nil {
+			return nil, err
+		}
+		dayOfWeek, err := parseEnumIgnoringCase("day_of_week", s.DayOfWeek.ValueString(), filters.WeekdayValues())
+		if err != nil {
+			return nil, err
+		}
 
 		daysPerMonthFilter := filters.NewDaysPerMonthScheduledTriggerFilter(monthlyScheduleType, startTime)
 		daysPerMonthFilter.DateOfMonth = s.DateOfMonth.ValueString()
 		daysPerMonthFilter.DayNumberOfMonth = s.DayNumberOfMonth.ValueString()
-		dayOfWeek, _ := filters.WeekdayString(s.DayOfWeek.ValueString())
 		daysPerMonthFilter.Day = &dayOfWeek
 		daysPerMonthFilter.TimeZone = timezone
 		filter = daysPerMonthFilter
@@ -319,23 +338,37 @@ func flattenProjectScheduledTrigger(projectTrigger *triggers.ProjectTrigger, dat
 		}}
 	}
 
+	// The schedule validators ignore case, so values that only differ in case keep the prior (configured) value.
+	var priorOnceDaily schemas.ScheduledTriggerOnceDailyScheduleModel
+	if len(data.OnceDailySchedule) > 0 {
+		priorOnceDaily = data.OnceDailySchedule[0]
+	}
+	var priorContinuous schemas.ScheduledTriggerContinuousDailyModel
+	if len(data.ContinuousDailySchedule) > 0 {
+		priorContinuous = data.ContinuousDailySchedule[0]
+	}
+	var priorDaysPerMonth schemas.ScheduledTriggerDaysPerMonthModel
+	if len(data.DaysPerMonthSchedule) > 0 {
+		priorDaysPerMonth = data.DaysPerMonthSchedule[0]
+	}
+
 	switch filter := projectTrigger.Filter.(type) {
 	case *filters.OnceDailyScheduledTriggerFilter:
 		clearScheduledTriggerSchedules(data)
 		data.OnceDailySchedule = []schemas.ScheduledTriggerOnceDailyScheduleModel{{
 			StartTime:  types.StringValue(filter.Start.Format(filters.RFC3339NanoNoZone)),
-			DaysOfWeek: flattenWeekdays(filter.Days),
+			DaysOfWeek: flattenWeekdays(filter.Days, priorOnceDaily.DaysOfWeek),
 		}}
 		data.Timezone = types.StringValue(filter.TimeZone)
 	case *filters.ContinuousDailyScheduledTriggerFilter:
 		clearScheduledTriggerSchedules(data)
 		data.ContinuousDailySchedule = []schemas.ScheduledTriggerContinuousDailyModel{{
-			Interval:       types.StringValue(formatInterval(filter.Interval)),
+			Interval:       stringKeepingPriorCase(formatInterval(filter.Interval), priorContinuous.Interval),
 			HourInterval:   types.Int64Value(int64(int16OrZero(filter.HourInterval))),
 			MinuteInterval: types.Int64Value(int64(int16OrZero(filter.MinuteInterval))),
 			RunAfter:       types.StringValue(formatScheduleTime(filter.RunAfter)),
 			RunUntil:       types.StringValue(formatScheduleTime(filter.RunUntil)),
-			DaysOfWeek:     flattenWeekdays(filter.Days),
+			DaysOfWeek:     flattenWeekdays(filter.Days, priorContinuous.DaysOfWeek),
 		}}
 		data.Timezone = types.StringValue(filter.TimeZone)
 	case *filters.DaysPerMonthScheduledTriggerFilter:
@@ -346,10 +379,10 @@ func flattenProjectScheduledTrigger(projectTrigger *triggers.ProjectTrigger, dat
 		}
 		data.DaysPerMonthSchedule = []schemas.ScheduledTriggerDaysPerMonthModel{{
 			StartTime:           types.StringValue(filter.Start.Format(filters.RFC3339NanoNoZone)),
-			MonthlyScheduleType: types.StringValue(filter.MonthlySchedule.String()),
+			MonthlyScheduleType: stringKeepingPriorCase(filter.MonthlySchedule.String(), priorDaysPerMonth.MonthlyScheduleType),
 			DateOfMonth:         util.StringOrNull(filter.DateOfMonth),
 			DayNumberOfMonth:    util.StringOrNull(filter.DayNumberOfMonth),
-			DayOfWeek:           types.StringValue(dayOfWeek),
+			DayOfWeek:           stringKeepingPriorCase(dayOfWeek, priorDaysPerMonth.DayOfWeek),
 		}}
 		data.Timezone = types.StringValue(filter.TimeZone)
 	case *filters.CronScheduledTriggerFilter:
@@ -368,21 +401,57 @@ func clearScheduledTriggerSchedules(data *schemas.ProjectScheduledTriggerResourc
 	data.CronExpressionSchedule = []schemas.ScheduledTriggerCronExpressionModel{}
 }
 
-func expandWeekdays(list types.List) []filters.Weekday {
+func expandWeekdays(list types.List) ([]filters.Weekday, error) {
 	days := expandStringListNotNil(list)
 	parsedDays := make([]filters.Weekday, len(days))
 	for i := range days {
-		parsedDays[i], _ = filters.WeekdayString(days[i])
+		day, err := parseEnumIgnoringCase("days_of_week", days[i], filters.WeekdayValues())
+		if err != nil {
+			return nil, err
+		}
+		parsedDays[i] = day
 	}
-	return parsedDays
+	return parsedDays, nil
 }
 
-func flattenWeekdays(days []filters.Weekday) types.List {
+// flattenWeekdays returns the day names, keeping the prior list when it names the same days in another case.
+func flattenWeekdays(days []filters.Weekday, prior types.List) types.List {
 	names := make([]string, len(days))
 	for i, day := range days {
 		names[i] = day.String()
 	}
+	if !prior.IsNull() && !prior.IsUnknown() {
+		priorNames := util.ExpandStringList(prior)
+		if len(priorNames) == len(names) {
+			same := true
+			for i := range names {
+				same = same && strings.EqualFold(priorNames[i], names[i])
+			}
+			if same {
+				return prior
+			}
+		}
+	}
 	return util.FlattenStringList(names)
+}
+
+// parseEnumIgnoringCase returns the value whose name matches s ignoring case, as the schema validators allow.
+func parseEnumIgnoringCase[T fmt.Stringer](attribute string, s string, values []T) (T, error) {
+	for _, value := range values {
+		if strings.EqualFold(value.String(), s) {
+			return value, nil
+		}
+	}
+	var zero T
+	return zero, fmt.Errorf("invalid %s %q", attribute, s)
+}
+
+// stringKeepingPriorCase returns value, or the prior value when it only differs in case.
+func stringKeepingPriorCase(value string, prior types.String) types.String {
+	if !prior.IsNull() && !prior.IsUnknown() && strings.EqualFold(prior.ValueString(), value) {
+		return prior
+	}
+	return types.StringValue(value)
 }
 
 // expandStringListNotNil returns an empty slice for a null list, as the SDK resource sent [] rather than null.
