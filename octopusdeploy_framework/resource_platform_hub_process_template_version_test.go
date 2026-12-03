@@ -48,7 +48,7 @@ func platformHubProcessTemplateVersions(slug string) ([]string, error) {
 }
 
 // Publishes versions, shares the template with a space, then all spaces, then unshares it. Destroying the template
-// deletes its file and leaves the versions.
+// deletes its file, and the versions published from the branch only with the retiring-templates-and-policies toggle.
 func TestAccPlatformHubProcessTemplateVersionAndShare(t *testing.T) {
 	t.Parallel()
 	branch := usePlatformHubGitea(t)
@@ -64,6 +64,10 @@ func TestAccPlatformHubProcessTemplateVersionAndShare(t *testing.T) {
 	preRelease := platformHubProcessTemplateVersionHCL(template, "prerelease", "1.1.0-beta.1")
 	partial := platformHubProcessTemplateVersionHCL(template, "partial", "1.2")
 	var slug string
+	remainingVersions := []string{"1.0.0", "1.1.0-beta.1", "1.2.0"}
+	if platformHubRetiringEnabled(t) {
+		remainingVersions = []string{}
+	}
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { TestAccPreCheck(t) },
@@ -77,7 +81,7 @@ func TestAccPlatformHubProcessTemplateVersionAndShare(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			if want := []string{"1.0.0", "1.1.0-beta.1", "1.2.0"}; !slices.Equal(versions, want) {
+			if want := remainingVersions; !slices.Equal(versions, want) {
 				return fmt.Errorf("versions of %s after destroy are %v, want %v", slug, versions, want)
 			}
 			return testPlatformHubProcessTemplateSharing(&slug, nil, false)(nil)

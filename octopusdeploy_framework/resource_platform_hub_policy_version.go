@@ -131,15 +131,21 @@ func (r *platformHubPolicyVersionResource) Delete(ctx context.Context, req resou
 	}
 
 	// The server only deactivates the version when it is the active one, so this never deactivates another version.
+	// A version that is already gone, such as one Octopus deleted with its policy, needs nothing.
 	key := platformHubPolicyVersionKey{slug: state.Slug.ValueString(), version: state.Version.ValueString()}
-	if _, err := platformhubpolicies.DeactivateVersion(r.Client, key); err != nil && !isNotFound(err) {
+	_, err := platformhubpolicies.DeactivateVersion(r.Client, key)
+	if isNotFound(err) {
+		return
+	}
+	if err != nil {
 		resp.Diagnostics.AddError("Error deactivating Platform Hub policy version", err.Error())
 		return
 	}
 
 	resp.Diagnostics.AddWarning(
 		"Platform Hub policy version deactivated and removed from Terraform state",
-		fmt.Sprintf("Octopus cannot delete a published policy version, so version %s of policy %q stays in Octopus, inactive.",
+		fmt.Sprintf("Octopus cannot delete a single published policy version, so version %s of policy %q stays in Octopus, inactive. "+
+			"With the retiring-templates-and-policies feature toggle on, Octopus deletes it when the policy is deleted from the branch it was published from.",
 			state.Version.ValueString(), state.Slug.ValueString()),
 	)
 }

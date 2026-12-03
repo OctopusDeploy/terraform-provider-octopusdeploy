@@ -118,9 +118,16 @@ func (r *platformHubProcessTemplateVersionResource) Delete(ctx context.Context, 
 		return
 	}
 
+	// A version that is already gone, such as one Octopus deleted with its template, needs nothing.
+	version, err := findPlatformHubProcessTemplateVersion(r.Client, state.Slug.ValueString(), state.Version.ValueString())
+	if err == nil && version == nil {
+		return
+	}
+
 	resp.Diagnostics.AddWarning(
 		"Platform Hub process template version removed from Terraform state only",
-		fmt.Sprintf("Octopus cannot delete a published process template version, so version %s of process template %q stays in Octopus.",
+		fmt.Sprintf("Octopus cannot delete a single published process template version, so version %s of process template %q stays in Octopus. "+
+			"With the retiring-templates-and-policies feature toggle on, Octopus deletes it when the template is deleted from the branch it was published from.",
 			state.Version.ValueString(), state.Slug.ValueString()),
 	)
 }

@@ -65,7 +65,7 @@ func TestAccPlatformHubPolicyVersionLifecycle(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { TestAccPreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-		CheckDestroy:             testPlatformHubPolicyVersionsInactive(policy.slug, []string{"1.0.0", "1.1.0-beta.1"}),
+		CheckDestroy:             testPlatformHubPolicyVersionsDestroyed(t, policy.slug, []string{"1.0.0", "1.1.0-beta.1"}),
 		Steps: []resource.TestStep{
 			{
 				Config: policy.hcl() + first.hcl(policy),
@@ -155,10 +155,22 @@ func testPlatformHubPolicyVersionActive(slug string, version string, want bool) 
 	}
 }
 
-// testPlatformHubPolicyVersionsInactive checks that destroy leaves the versions in Octopus, deactivated.
-func testPlatformHubPolicyVersionsInactive(slug string, versions []string) resource.TestCheckFunc {
+// testPlatformHubPolicyVersionsDestroyed checks that destroy leaves the versions in Octopus, deactivated, or, with
+// the retiring-templates-and-policies feature toggle, that Octopus deleted them with the policy.
+func testPlatformHubPolicyVersionsDestroyed(t *testing.T, slug string, versions []string) resource.TestCheckFunc {
+	retiring := platformHubRetiringEnabled(t)
 	return func(s *terraform.State) error {
 		for _, version := range versions {
+			if retiring {
+				published, err := findPlatformHubPolicyVersion(octoClient, slug, version)
+				if err != nil {
+					return err
+				}
+				if published != nil {
+					return fmt.Errorf("version %s of policy %s remains after the policy was deleted", version, slug)
+				}
+				continue
+			}
 			if err := testPlatformHubPolicyVersionActive(slug, version, false)(s); err != nil {
 				return err
 			}

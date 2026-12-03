@@ -30,9 +30,11 @@ func (p PlatformHubPolicyVersionSchema) GetResourceSchema() resourceSchema.Schem
 	return resourceSchema.Schema{
 		Description: "Publishes a version of a Platform Hub policy and activates or deactivates it. " +
 			"Publishing takes the policy as it is at the head of `git_ref`, so make this resource depend on the " +
-			"`octopusdeploy_platform_hub_policy` that writes it. A published version cannot be changed or deleted: " +
+			"`octopusdeploy_platform_hub_policy` that writes it. A published version cannot be changed, and Octopus cannot delete a single version: " +
 			"changing `git_ref`, `slug` or `version` publishes a new version, and destroying this resource deactivates " +
-			"the version and removes it from Terraform state, leaving it in Octopus. Only one version of a policy is " +
+			"the version and removes it from Terraform state, leaving it in Octopus. With the `retiring-templates-and-policies` feature toggle on, " +
+			"Octopus deletes the versions published from a branch when the policy is deleted from that branch (destroying the " +
+			"`octopusdeploy_platform_hub_policy`), and refuses while one of them is active, which is why destroying this resource deactivates it. Only one version of a policy is " +
 			"active at a time, so set `is_active` on one version per policy; use `create_before_destroy` to activate a " +
 			"new version before the old one is deactivated.",
 		Attributes: map[string]resourceSchema.Attribute{
