@@ -203,7 +203,7 @@ func testAssertGoogleFeedMinimumAttributes(expected googleFeedTestData, prefix s
 
 func testGoogleFeedCheckDestroy(s *terraform.State) error {
 	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "octopusdeploy_google_container_registry_feed" {
+		if rs.Type != "octopusdeploy_google_container_registry" {
 			continue
 		}
 

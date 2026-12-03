@@ -173,7 +173,7 @@ func testAssertAzureFeedMinimumAttributes(expected azureFeedTestData, prefix str
 
 func testAzureFeedCheckDestroy(s *terraform.State) error {
 	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "octopusdeploy_azure_container_registry_feed" {
+		if rs.Type != "octopusdeploy_azure_container_registry" {
 			continue
 		}
 
