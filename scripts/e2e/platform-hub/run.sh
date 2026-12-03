@@ -394,7 +394,14 @@ expect_empty() {
 
 stage_destroy() {
   [[ -s "$work/created.json" ]] || record_created
-  terraform -chdir="$here" destroy -input=false -auto-approve -no-color
+  # Terraform deletes the project, environments and tenant that share a deployment in parallel, and Octopus can reject
+  # some of those deletes with "submitted data was out of date". Run destroy once more in that case only.
+  local destroy_log="$work/destroy.log"
+  if ! terraform -chdir="$here" destroy -input=false -auto-approve -no-color 2>&1 | tee "$destroy_log"; then
+    grep -q "submitted data was out of date" "$destroy_log" || return 1
+    log "Octopus rejected a parallel delete as out of date; running destroy again"
+    terraform -chdir="$here" destroy -input=false -auto-approve -no-color
+  fi
 
   local created failed=0 id slug
   created="$(cat "$work/created.json")"
