@@ -103,7 +103,7 @@ func TestAccPlatformHubPolicyLifecycle(t *testing.T) {
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { TestAccPreCheck(t) },
 		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
-		CheckDestroy:             testPlatformHubPolicyFileRemains(created),
+		CheckDestroy:             testPlatformHubPolicyDestroyed(t, messageOnly),
 		Steps: []resource.TestStep{
 			{
 				Config: created.hcl(),
@@ -238,6 +238,26 @@ func TestAccPlatformHubPolicyProtectedBranch(t *testing.T) {
 				Config:      config.hcl() + protectedConfig.hcl(),
 				ExpectError: protectedError,
 			},
+			{
+				// Unprotect the branch so the policy can be destroyed, which Octopus refuses on a protected branch.
+				PreConfig: func() {
+					platformHubGiteaMutex.Lock()
+					defer platformHubGiteaMutex.Unlock()
+					if err := updateAPIJSON("/api/platformhub/versioncontrol", func(settings map[string]any) {
+						patterns, _ := settings["ProtectedBranchNamePatterns"].([]any)
+						kept := []any{}
+						for _, pattern := range patterns {
+							if pattern != branch && pattern != protectedBranch {
+								kept = append(kept, pattern)
+							}
+						}
+						settings["ProtectedBranchNamePatterns"] = kept
+					}); err != nil {
+						t.Fatalf("unprotecting the branches: %s", err)
+					}
+				},
+				Config: config.hcl(),
+			},
 		},
 	})
 }
@@ -298,13 +318,29 @@ func testPlatformHubPolicyCommits(config platformHubPolicyTestConfig, want []str
 	}
 }
 
-// testPlatformHubPolicyFileRemains checks that destroying the policy leaves its file in Git, since Octopus cannot
-// delete a policy.
-func testPlatformHubPolicyFileRemains(config platformHubPolicyTestConfig) resource.TestCheckFunc {
+// testPlatformHubPolicyDestroyed checks what destroying the policy did to its file. With the
+// retiring-templates-and-policies feature toggle, Octopus deletes it in a commit with change_description as the
+// message. Without it, Octopus cannot delete a policy, so the file remains.
+func testPlatformHubPolicyDestroyed(t *testing.T, config platformHubPolicyTestConfig) resource.TestCheckFunc {
+	retiring := platformHubRetiringEnabled(t)
 	return func(*terraform.State) error {
-		_, err := readGiteaFile(platformHubGiteaRepository, strings.TrimPrefix(config.gitRef, "refs/heads/"), config.filePath())
+		branch := strings.TrimPrefix(config.gitRef, "refs/heads/")
+		_, err := readGiteaFile(platformHubGiteaRepository, branch, config.filePath())
+		if !retiring {
+			if err != nil {
+				return fmt.Errorf("expected %s to remain after destroy: %w", config.filePath(), err)
+			}
+			return nil
+		}
+		if err != errGiteaNotFound {
+			return fmt.Errorf("expected %s to be deleted: %v", config.filePath(), err)
+		}
+		messages, err := giteaCommitMessages(platformHubGiteaRepository, branch, config.filePath())
 		if err != nil {
-			return fmt.Errorf("expected %s to remain after destroy: %w", config.filePath(), err)
+			return err
+		}
+		if config.changeDescription != "" && (len(messages) == 0 || messages[0] != config.changeDescription) {
+			return fmt.Errorf("commits changing %s are %q, want the newest to be %q", config.filePath(), messages, config.changeDescription)
 		}
 		return nil
 	}

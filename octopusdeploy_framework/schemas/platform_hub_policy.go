@@ -41,7 +41,11 @@ func (p PlatformHubPolicySchema) GetResourceSchema() resourceSchema.Schema {
 			"Terraform reads the policy from the branch, so changes made to the file in Git show as drift. " +
 			"Manage a policy either with Terraform or by editing it in Git, not both. " +
 			"Publish and activate versions of the policy with `octopusdeploy_platform_hub_policy_version`. " +
-			"Octopus has no API to delete a policy: destroying this resource removes it from Terraform state and leaves the file " +
+			"Destroying this resource deletes the policy the way Octopus does. With the `retiring-templates-and-policies` feature toggle on, " +
+			"Octopus deletes the file from the branch, in a commit with `change_description` as its message, and the versions published from the branch, " +
+			"and refuses while one of those versions is active: destroy or deactivate the `octopusdeploy_platform_hub_policy_version` first " +
+			"(Terraform destroys it first when it refers to this resource). Versions published from other branches stay. " +
+			"Without the toggle, Octopus has no API to delete a policy: destroying this resource removes it from Terraform state, with a warning, and leaves the file " +
 			"(`<base path>/policies/<slug>.ocl`) on the branch, with any published versions. Delete the file in Git to remove the policy.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id": util.ResourceString().

@@ -142,12 +142,30 @@ func (r *platformHubPolicyResource) Delete(ctx context.Context, req resource.Del
 		return
 	}
 
+	gitRef := state.GitRef.ValueString()
+	slug := state.Slug.ValueString()
+
+	// Octopus refuses while a version published from the branch is active; that error is reported as it is.
+	err := platformhubpolicies.Delete(r.Client, gitRef, slug, platformhubpolicies.DeleteOptions{ChangeDescription: state.ChangeDescription.ValueString()})
+	if err == nil {
+		return
+	}
+	if !isNotFound(err) {
+		resp.Diagnostics.AddError("Error deleting Platform Hub policy", platformHubGitWriteError(gitRef, err))
+		return
+	}
+
+	// Octopus only serves the delete route with the retiring-templates-and-policies feature toggle on. A not found
+	// for a policy that still exists means the route is not available, so the policy is only removed from state.
+	if _, getErr := platformhubpolicies.GetBySlug(r.Client, gitRef, slug); isNotFound(getErr) {
+		return
+	}
 	resp.Diagnostics.AddWarning(
 		"Platform Hub policy removed from Terraform state only",
-		fmt.Sprintf("Octopus has no API to delete a policy, so policy %q is still on branch %q of the Platform Hub repository, "+
+		fmt.Sprintf("Octopus deletes policies only with the retiring-templates-and-policies feature toggle on, so policy %q is still on branch %q of the Platform Hub repository, "+
 			"with any versions published from it. To remove it, delete policies/%s.ocl under the Platform Hub base path from that branch in Git. "+
-			"An active version is still evaluated until it is deactivated (octopusdeploy_platform_hub_policy_version or the Platform Hub UI).",
-			state.Slug.ValueString(), state.GitRef.ValueString(), state.Slug.ValueString()),
+			"An active version is still evaluated until it is deactivated (octopusdeploy_platform_hub_policy_version or the Platform Hub UI).\n\n%s",
+			slug, gitRef, slug, err),
 	)
 }
 
