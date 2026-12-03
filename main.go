@@ -11,6 +11,7 @@ import (
 )
 
 //go:generate go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
+//go:generate go run ./tools/docsblocklimits
 
 func main() {
 	var debugMode bool
