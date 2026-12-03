@@ -115,6 +115,7 @@ var mappings = []mapping{
 	feed("octopusdeploy_s3_feed", "S3", feeds.S3Feed{}),
 
 	// Deployment targets
+	target("octopusdeploy_aws_ecs_cluster_deployment_target", "AwsEcsCluster", machines.AwsEcsClusterEndpoint{}),
 	target("octopusdeploy_azure_cloud_service_deployment_target", "AzureCloudService", machines.AzureCloudServiceEndpoint{}),
 	target("octopusdeploy_azure_service_fabric_cluster_deployment_target", "AzureServiceFabricCluster", machines.AzureServiceFabricEndpoint{}),
 	target("octopusdeploy_azure_web_app_deployment_target", "AzureWebApp", machines.AzureWebAppEndpoint{}),
@@ -129,6 +130,7 @@ var mappings = []mapping{
 	// Workers and worker pools
 	worker("octopusdeploy_kubernetes_agent_worker", "KubernetesTentacle", machines.KubernetesTentacleEndpoint{}),
 	worker("octopusdeploy_listening_tentacle_worker", "TentaclePassive", machines.ListeningTentacleEndpoint{}),
+	worker("octopusdeploy_polling_tentacle_worker", "TentacleActive", machines.PollingTentacleEndpoint{}),
 	worker("octopusdeploy_ssh_connection_worker", "Ssh", machines.SSHEndpoint{}),
 	{Resource: "octopusdeploy_static_worker_pool", Models: poolModels, Types: []string{"WorkerPoolResource.WorkerPoolType=StaticWorkerPool"}, Client: []any{workerpools.StaticWorkerPool{}}},
 	{Resource: "octopusdeploy_dynamic_worker_pool", Models: poolModels, Types: []string{"WorkerPoolResource.WorkerPoolType=DynamicWorkerPool"}, Client: []any{workerpools.DynamicWorkerPool{}}},
