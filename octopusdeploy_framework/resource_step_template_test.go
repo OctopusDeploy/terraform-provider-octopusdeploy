@@ -225,6 +225,98 @@ func TestAccOctopusStepTemplatePreservesExternallyPinnedVersion(t *testing.T) {
 	})
 }
 
+func TestAccOctopusStepTemplateGitDependencies(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_step_template." + localName
+
+	config := func(dependencies string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_step_template" "%s" {
+				action_type     = "Octopus.Script"
+				name            = "Git Dependencies"
+				step_package_id = "Octopus.Script"
+				packages        = []
+				parameters      = []
+				properties = {
+					"Octopus.Action.Script.ScriptSource" = "Inline"
+					"Octopus.Action.Script.Syntax"       = "Bash"
+					"Octopus.Action.Script.ScriptBody"   = "echo hello"
+				}
+				git_dependencies = %s
+			}`, localName, dependencies)
+	}
+	checkOnServer := func(uri, branch string, filters int) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			template, err := actiontemplates.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if uri == "" {
+				if len(template.GitDependencies) != 0 {
+					return fmt.Errorf("git dependencies on the server = %+v, want none", template.GitDependencies)
+				}
+				return nil
+			}
+			if len(template.GitDependencies) != 1 || template.GitDependencies[0].RepositoryUri != uri ||
+				template.GitDependencies[0].DefaultBranch != branch || len(template.GitDependencies[0].FilePathFilters) != filters {
+				return fmt.Errorf("git dependencies on the server = %+v", template.GitDependencies)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`[{
+					repository_uri      = "https://example.com/first.git"
+					default_branch      = "main"
+					git_credential_type = "Anonymous"
+					file_path_filters   = ["scripts/"]
+				}]`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.#", "1"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.repository_uri", "https://example.com/first.git"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.default_branch", "main"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.git_credential_type", "Anonymous"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.file_path_filters.0", "scripts/"),
+					checkOnServer("https://example.com/first.git", "main", 1),
+				),
+			},
+			{
+				Config: config(`[{
+					repository_uri      = "https://example.com/second.git"
+					default_branch      = "develop"
+					git_credential_type = "Anonymous"
+				}]`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.repository_uri", "https://example.com/second.git"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.default_branch", "develop"),
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.0.file_path_filters.#", "0"),
+					checkOnServer("https://example.com/second.git", "develop", 0),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// step_package_id is never sent to or read from the API.
+				ImportStateVerifyIgnore: []string{"step_package_id"},
+			},
+			{
+				Config: config("[]"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "git_dependencies.#", "0"),
+					checkOnServer("", "", 0),
+				),
+			},
+		},
+	})
+}
+
 func testAccCaptureActionTemplateID(resourceName string, actionTemplateID *string) resource.TestCheckFunc {
 	return func(state *terraform.State) error {
 		resourceState, ok := state.RootModule().Resources[resourceName]
