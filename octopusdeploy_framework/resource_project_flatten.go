@@ -10,6 +10,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/extensions"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/packages"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -75,6 +76,7 @@ func flattenProject(ctx context.Context, project *projects.Project, state *proje
 	}
 
 	model.Template = flattenTemplates(project.Templates)
+	model.ProjectTemplate = flattenProjectTemplateDetails(project.ProjectTemplateDetails)
 
 	diags := processPersistenceSettings(ctx, project, model)
 
@@ -463,4 +465,16 @@ func getServiceNowExtensionSettingsAttrTypes() map[string]attr.Type {
 		"is_state_automatically_transitioned": types.BoolType,
 		"standard_change_template_name":       types.StringType,
 	}
+}
+
+func flattenProjectTemplateDetails(details *projects.ProjectTemplateDetails) types.Object {
+	if details == nil {
+		return types.ObjectNull(schemas.ProjectTemplateAttributeTypes())
+	}
+	return types.ObjectValueMust(schemas.ProjectTemplateAttributeTypes(), map[string]attr.Value{
+		"slug":                            types.StringValue(details.Slug),
+		"version_mask":                    types.StringValue(details.VersionMask),
+		"is_shared":                       types.BoolValue(details.IsShared),
+		"managed_channels_and_lifecycles": types.BoolValue(details.ManagedChannelsAndLifecycles),
+	})
 }

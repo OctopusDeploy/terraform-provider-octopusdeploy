@@ -38,6 +38,7 @@ func expandProject(ctx context.Context, model projectResourceModel) *projects.Pr
 	project.ClonedFromProjectID = model.ClonedFromProjectID.ValueString()
 	project.DeprovisioningRunbookID = model.DeprovisioningRunbookID.ValueString()
 	project.ProvisioningRunbookID = model.ProvisioningRunbookID.ValueString()
+	project.ProjectTemplateDetails = expandProjectTemplateDetails(model.ProjectTemplate)
 
 	if !model.IncludedLibraryVariableSets.IsNull() {
 		var includedSets []string
@@ -397,4 +398,18 @@ func expandTemplates(templates []templateModel) []actiontemplates.ActionTemplate
 		}
 	}
 	return result
+}
+
+// expandProjectTemplateDetails returns nil when project_template is not set, which leaves a project's template as it is.
+func expandProjectTemplateDetails(value types.Object) *projects.ProjectTemplateDetails {
+	if value.IsNull() || value.IsUnknown() {
+		return nil
+	}
+	attributes := value.Attributes()
+	slug, _ := attributes["slug"].(types.String)
+	versionMask, _ := attributes["version_mask"].(types.String)
+	if slug.IsUnknown() || versionMask.IsUnknown() {
+		return nil
+	}
+	return &projects.ProjectTemplateDetails{Slug: slug.ValueString(), VersionMask: versionMask.ValueString()}
 }

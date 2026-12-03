@@ -1,8 +1,12 @@
 package schemas
 
 import (
+	"context"
+	"regexp"
+
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -56,6 +60,7 @@ func (p ProjectSchema) GetResourceSchema() resourceSchema.Schema {
 				Optional:    true,
 				Computed:    true,
 			},
+			"project_template": getProjectTemplateResourceAttribute(),
 		},
 		Blocks: map[string]resourceSchema.Block{
 			// This is correct object that return from api for project object not a list string.
@@ -427,4 +432,70 @@ func getDataSourceTemplateAttribute() datasourceSchema.ListNestedAttribute {
 			},
 		},
 	}
+}
+
+// ProjectTemplateAttributeTypes are the attributes of the project_template of a project.
+func ProjectTemplateAttributeTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"slug":                            types.StringType,
+		"version_mask":                    types.StringType,
+		"is_shared":                       types.BoolType,
+		"managed_channels_and_lifecycles": types.BoolType,
+	}
+}
+
+func getProjectTemplateResourceAttribute() resourceSchema.SingleNestedAttribute {
+	return resourceSchema.SingleNestedAttribute{
+		Description: "Creates the project from a Platform Hub project template. The template must have a published version that matches `version_mask` " +
+			"(`octopusdeploy_platform_hub_project_template_version`) and be shared with the project's space (`octopusdeploy_platform_hub_project_template_share`). " +
+			"Set the values of the template's parameters with `octopusdeploy_project_template_parameter_values`. Changing `version_mask` moves the project to another " +
+			"version in place; setting this on an existing project, or changing `slug`, replaces the project, since Octopus cannot change the template of a project. " +
+			"Removing it from the configuration leaves the project on its template. When the template manages channels and lifecycles, Octopus takes the project's " +
+			"lifecycle from the template, so set `lifecycle_id` to the slug of the template's lifecycle (the template's `lifecycle_slug`).",
+		Optional: true,
+		Computed: true,
+		PlanModifiers: []planmodifier.Object{
+			objectplanmodifier.UseStateForUnknown(),
+			objectplanmodifier.RequiresReplaceIf(projectTemplateRequiresReplace,
+				"Octopus cannot change the template of an existing project.",
+				"Octopus cannot change the template of an existing project."),
+		},
+		Attributes: map[string]resourceSchema.Attribute{
+			"slug": util.ResourceString().
+				Required().
+				Validators(stringvalidator.LengthAtLeast(1)).
+				Description("The slug of the project template.").
+				Build(),
+			"version_mask": util.ResourceString().
+				Required().
+				Validators(stringvalidator.RegexMatches(regexp.MustCompile(`^(\d+\.x|\d+\.\d+\.x|prerelease)$`), "must be like 1.x, 1.2.x or prerelease")).
+				Description("The published versions the project uses: the latest `1.x`, the latest `1.2.x`, or the latest including pre-releases (`prerelease`).").
+				Build(),
+			"is_shared": util.ResourceBool().
+				Computed().
+				PlanModifiers(boolplanmodifier.UseStateForUnknown()).
+				Description("Whether the template is still shared with the project's space.").
+				Build(),
+			"managed_channels_and_lifecycles": util.ResourceBool().
+				Computed().
+				PlanModifiers(boolplanmodifier.UseStateForUnknown()).
+				Description("Whether the project gets its channels and lifecycles from the template.").
+				Build(),
+		},
+	}
+}
+
+// projectTemplateRequiresReplace replaces a project when project_template is configured and the project was not created
+// from that template. A project_template removed from the configuration keeps the state, so it never replaces.
+func projectTemplateRequiresReplace(ctx context.Context, req planmodifier.ObjectRequest, resp *objectplanmodifier.RequiresReplaceIfFuncResponse) {
+	if req.State.Raw.IsNull() || req.ConfigValue.IsNull() || req.PlanValue.IsUnknown() {
+		return
+	}
+	if req.StateValue.IsNull() || req.StateValue.IsUnknown() {
+		resp.RequiresReplace = true
+		return
+	}
+	stateSlug, _ := req.StateValue.Attributes()["slug"].(types.String)
+	planSlug, _ := req.PlanValue.Attributes()["slug"].(types.String)
+	resp.RequiresReplace = !stateSlug.Equal(planSlug)
 }
