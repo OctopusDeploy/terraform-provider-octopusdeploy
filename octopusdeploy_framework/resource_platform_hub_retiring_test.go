@@ -325,7 +325,8 @@ func TestAccPlatformHubRetiringHappyPath(t *testing.T) {
 	space := NewTestSpace(t)
 
 	template := newPlatformHubProcessTemplateTestConfig(branch)
-	policy := newPlatformHubPolicyTestConfig(branch)
+	// Terraform creates both at once, and two commits to one branch at the same time can fail to lock the ref.
+	policy := newPlatformHubPolicyTestConfig(usePlatformHubGiteaBranch(t))
 	active := true
 	policyVersion := platformHubPolicyVersionTestConfig{localName: "policy_release", version: "1.0.0", isActive: &active}
 	config := template.hcl() +
