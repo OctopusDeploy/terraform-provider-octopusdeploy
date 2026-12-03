@@ -58,7 +58,7 @@ func (r *dynamicWorkerPoolResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	flattenDynamicWorkerPool(&plan, dynamicWorkerPool)
+	flattenDynamicWorkerPool(&plan, dynamicWorkerPool, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	util.Created(ctx, "dynamic worker pool", plan.ID.ValueString())
@@ -87,7 +87,7 @@ func (r *dynamicWorkerPoolResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	flattenDynamicWorkerPool(&state, dynamicWorkerPool)
+	flattenDynamicWorkerPool(&state, dynamicWorkerPool, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 
 	util.Read(ctx, "dynamic worker pool", state.ID.ValueString())
@@ -119,7 +119,7 @@ func (r *dynamicWorkerPoolResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	flattenDynamicWorkerPool(&plan, dynamicWorkerPool)
+	flattenDynamicWorkerPool(&plan, dynamicWorkerPool, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	util.Updated(ctx, "dynamic worker pool", plan.ID.ValueString())
@@ -146,7 +146,8 @@ func (r *dynamicWorkerPoolResource) ImportState(ctx context.Context, req resourc
 	importWorkerPoolState(ctx, req, resp)
 }
 
-func flattenDynamicWorkerPool(model *schemas.DynamicWorkerPoolResourceModel, workerPool *workerpools.DynamicWorkerPool) {
-	flattenWorkerPool(&model.WorkerPoolResourceModel, workerPool)
-	model.WorkerType = types.StringValue(workerPool.WorkerType)
+// flattenDynamicWorkerPool copies a dynamic worker pool from the API onto the model, as flattenWorkerPool does.
+func flattenDynamicWorkerPool(model *schemas.DynamicWorkerPoolResourceModel, workerPool *workerpools.DynamicWorkerPool, refresh bool) {
+	flattenWorkerPool(&model.WorkerPoolResourceModel, workerPool, refresh)
+	model.WorkerType = schemas.ValueAfterApply(refresh, model.WorkerType, types.StringValue(workerPool.WorkerType))
 }

@@ -83,6 +83,32 @@ func TestAccOctopusDeployDynamicWorkerPoolUpdate(t *testing.T) {
 	})
 }
 
+// The server replaces a sort order of 0 with its own on create. The apply must succeed and, as in 1.22.1, the next
+// plan shows the difference.
+func TestAccOctopusDeployDynamicWorkerPoolZeroSortOrder(t *testing.T) {
+	useOctopusAPIStub(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_dynamic_worker_pool." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	space := NewTestSpace(t)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccDynamicWorkerPoolBasic(localName, name, "UbuntuDefault", "", false, 0, space.ID),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrSet(prefix, "id"),
+					resource.TestCheckResourceAttr(prefix, "sort_order", "0"),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployDynamicWorkerPoolMinimal(t *testing.T) {
 	useOctopusAPIStub(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)

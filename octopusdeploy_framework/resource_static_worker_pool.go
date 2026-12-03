@@ -59,7 +59,7 @@ func (r *staticWorkerPoolResource) Create(ctx context.Context, req resource.Crea
 		return
 	}
 
-	flattenWorkerPool(&plan, staticWorkerPool)
+	flattenWorkerPool(&plan, staticWorkerPool, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	util.Created(ctx, "static worker pool", plan.ID.ValueString())
@@ -88,7 +88,7 @@ func (r *staticWorkerPoolResource) Read(ctx context.Context, req resource.ReadRe
 		return
 	}
 
-	flattenWorkerPool(&state, staticWorkerPool)
+	flattenWorkerPool(&state, staticWorkerPool, true)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 
 	util.Read(ctx, "static worker pool", state.ID.ValueString())
@@ -120,7 +120,7 @@ func (r *staticWorkerPoolResource) Update(ctx context.Context, req resource.Upda
 		return
 	}
 
-	flattenWorkerPool(&plan, staticWorkerPool)
+	flattenWorkerPool(&plan, staticWorkerPool, false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 
 	util.Updated(ctx, "static worker pool", plan.ID.ValueString())
@@ -161,13 +161,15 @@ func expandWorkerPool(plan *schemas.WorkerPoolResourceModel, workerPool workerpo
 	workerPool.SetSpaceID(plan.SpaceID.ValueString())
 }
 
-// flattenWorkerPool copies a worker pool from the API onto the model.
-func flattenWorkerPool(model *schemas.WorkerPoolResourceModel, workerPool workerpools.IWorkerPool) {
+// flattenWorkerPool copies a worker pool from the API onto the model. After create or update (refresh false) known
+// planned values are kept, as Terraform requires (the server replaces a sort order of 0 on create). On read (refresh
+// true) every value comes from the API.
+func flattenWorkerPool(model *schemas.WorkerPoolResourceModel, workerPool workerpools.IWorkerPool, refresh bool) {
 	model.ID = types.StringValue(workerPool.GetID())
-	model.CanAddWorkers = types.BoolValue(workerPool.GetCanAddWorkers())
-	model.Description = types.StringValue(workerPool.GetDescription())
-	model.IsDefault = types.BoolValue(workerPool.GetIsDefault())
-	model.Name = types.StringValue(workerPool.GetName())
-	model.SortOrder = types.Int64Value(int64(workerPool.GetSortOrder()))
-	model.SpaceID = types.StringValue(workerPool.GetSpaceID())
+	model.CanAddWorkers = schemas.ValueAfterApply(refresh, model.CanAddWorkers, types.BoolValue(workerPool.GetCanAddWorkers()))
+	model.Description = schemas.ValueAfterApply(refresh, model.Description, types.StringValue(workerPool.GetDescription()))
+	model.IsDefault = schemas.ValueAfterApply(refresh, model.IsDefault, types.BoolValue(workerPool.GetIsDefault()))
+	model.Name = schemas.ValueAfterApply(refresh, model.Name, types.StringValue(workerPool.GetName()))
+	model.SortOrder = schemas.ValueAfterApply(refresh, model.SortOrder, types.Int64Value(int64(workerPool.GetSortOrder())))
+	model.SpaceID = schemas.ValueAfterApply(refresh, model.SpaceID, types.StringValue(workerPool.GetSpaceID()))
 }

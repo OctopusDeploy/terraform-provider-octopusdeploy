@@ -75,6 +75,30 @@ func TestAccOctopusDeployStaticWorkerPoolUpdate(t *testing.T) {
 	})
 }
 
+// The server replaces a sort order of 0 with its own on create. The apply must succeed and, as in 1.22.1, the next
+// plan shows the difference.
+func TestAccOctopusDeployStaticWorkerPoolZeroSortOrder(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_static_worker_pool." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccStaticWorkerPoolCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: testAccStaticWorkerPoolBasic(localName, name, "", false, 0),
+				Check: resource.ComposeTestCheckFunc(
+					testAccStaticWorkerPoolExists(prefix),
+					resource.TestCheckResourceAttr(prefix, "sort_order", "0"),
+				),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployStaticWorkerPoolMinimal(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_static_worker_pool." + localName
