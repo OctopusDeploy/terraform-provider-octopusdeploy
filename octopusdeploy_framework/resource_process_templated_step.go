@@ -279,6 +279,10 @@ func (r *processTemplatedStepResource) Read(ctx context.Context, req resource.Re
 	tflog.Info(ctx, fmt.Sprintf("reading process step with template (%s)", data.ID))
 
 	process, diags := loadProcessWrapperByProcessId(r.Config.Client, spaceId, processId)
+	if isProcessNotFound(diags) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if len(diags) > 0 {
 		resp.Diagnostics.Append(diags...)
 		return

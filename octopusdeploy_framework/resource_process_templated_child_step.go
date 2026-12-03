@@ -291,6 +291,10 @@ func (r *processTemplatedChildStepResource) Read(ctx context.Context, req resour
 	tflog.Info(ctx, fmt.Sprintf("reading process step with template (%s)", data.ID))
 
 	process, diags := loadProcessWrapperByProcessId(r.Config.Client, spaceId, processId)
+	if isProcessNotFound(diags) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if len(diags) > 0 {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -298,7 +302,9 @@ func (r *processTemplatedChildStepResource) Read(ctx context.Context, req resour
 
 	parent, ok := process.FindStepByID(parentId)
 	if !ok {
-		resp.Diagnostics.AddError("unable to find parent step '%s'", parentId)
+		// The parent step was deleted, so remove this from state too and let terraform recreate it
+		tflog.Info(ctx, fmt.Sprintf("parent step (id: %s) not found, removing from state ...", parentId))
+		resp.State.RemoveResource(ctx)
 		return
 	}
 

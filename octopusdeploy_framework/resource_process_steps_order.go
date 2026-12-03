@@ -192,6 +192,10 @@ func (r *processStepsOrderResource) Read(ctx context.Context, req resource.ReadR
 	spaceId := data.SpaceID.ValueString()
 	processId := data.ProcessID.ValueString()
 	process, diags := loadProcessWrapperByProcessId(r.Config.Client, spaceId, processId)
+	if isProcessNotFound(diags) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if len(diags) > 0 {
 		resp.Diagnostics.Append(diags...)
 		return

@@ -132,6 +132,10 @@ func (r *processResource) Read(ctx context.Context, req resource.ReadRequest, re
 	tflog.Info(ctx, fmt.Sprintf("reading process (%s)", processId))
 
 	process, diags := loadProcessWrapper(r.Config.Client, spaceId, projectId, processId)
+	if isProcessNotFound(diags) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if len(diags) > 0 {
 		resp.Diagnostics.Append(diags...)
 		return

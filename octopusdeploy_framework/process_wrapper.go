@@ -1,8 +1,10 @@
 package octopusdeploy_framework
 
 import (
+	"errors"
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/client"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/deployments"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/runbookprocess"
@@ -10,6 +12,7 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"net/http"
 	"strings"
 )
 
@@ -61,8 +64,7 @@ func loadProcessWrapperByProcessId(client *client.Client, spaceId string, proces
 	case "runbook":
 		runbook, err := runbooks.GetByID(client, spaceId, ownerId)
 		if err != nil {
-			runbookNotFound := diag.NewErrorDiagnostic("Unable to load runbook for process", err.Error())
-			return nil, diag.Diagnostics{runbookNotFound}
+			return nil, diag.Diagnostics{newProcessLoadDiagnostic("Unable to load runbook for process", err)}
 		}
 
 		return loadProcessWrapper(client, spaceId, runbook.ProjectID, processId)
@@ -81,7 +83,7 @@ func loadProcessWrapper(client *client.Client, spaceId string, projectId string,
 	// Load corresponding project to check if it's version controlled
 	project, projectError := projects.GetByID(client, spaceId, projectId)
 	if projectError != nil {
-		diags.AddError("Unable to load project for the process", projectError.Error())
+		diags.Append(newProcessLoadDiagnostic("Unable to load project for the process", projectError))
 		return nil, diags
 	}
 
@@ -94,7 +96,7 @@ func loadProcessWrapper(client *client.Client, spaceId string, projectId string,
 	case "deployment":
 		process, processError := deployments.GetDeploymentProcessByID(client, spaceId, processId)
 		if processError != nil {
-			diags.AddError("Unable to load deployment process", processError.Error())
+			diags.Append(newProcessLoadDiagnostic("Unable to load deployment process", processError))
 			return nil, diags
 		}
 
@@ -102,7 +104,7 @@ func loadProcessWrapper(client *client.Client, spaceId string, projectId string,
 	case "runbook":
 		process, runbookError := runbookprocess.GetByID(client, spaceId, processId)
 		if runbookError != nil {
-			diags.AddError("Unable to load runbook process", runbookError.Error())
+			diags.Append(newProcessLoadDiagnostic("Unable to load runbook process", runbookError))
 			return nil, diags
 		}
 
@@ -111,6 +113,32 @@ func loadProcessWrapper(client *client.Client, spaceId string, projectId string,
 		diags.AddError("Unable to load process", fmt.Sprintf("Invalid process identifier '%s'", processId))
 		return nil, diags
 	}
+}
+
+// processNotFoundDiagnostic is the error loading a process when the API returned 404 for the process, its project or
+// its runbook.
+type processNotFoundDiagnostic struct {
+	diag.ErrorDiagnostic
+}
+
+func newProcessLoadDiagnostic(summary string, err error) diag.Diagnostic {
+	errorDiagnostic := diag.NewErrorDiagnostic(summary, err.Error())
+	var apiError *core.APIError
+	if errors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound {
+		return processNotFoundDiagnostic{errorDiagnostic}
+	}
+	return errorDiagnostic
+}
+
+// isProcessNotFound reports whether loading a process failed because it was deleted. A Read then removes the
+// resource from state, so Terraform plans to create it again.
+func isProcessNotFound(diags diag.Diagnostics) bool {
+	for _, d := range diags {
+		if _, ok := d.(processNotFoundDiagnostic); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // deconstructProcessIdentifier determines what kind of the process given identifier represents.

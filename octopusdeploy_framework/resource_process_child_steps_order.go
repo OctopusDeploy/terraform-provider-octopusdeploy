@@ -240,6 +240,10 @@ func (r *processChildStepsOrderResource) Read(ctx context.Context, req resource.
 	tflog.Info(ctx, fmt.Sprintf("reading process child steps order (%s)", parentId))
 
 	process, diags := loadProcessWrapperByProcessId(r.Config.Client, spaceId, processId)
+	if isProcessNotFound(diags) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	if len(diags) > 0 {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -247,7 +251,9 @@ func (r *processChildStepsOrderResource) Read(ctx context.Context, req resource.
 
 	parent, ok := process.FindStepByID(parentId)
 	if !ok {
-		resp.Diagnostics.AddError("Error reading process child steps order", fmt.Sprintf("Unable to find a parent step (id: %s)", parentId))
+		// The parent step was deleted, so remove this from state too and let terraform recreate it
+		tflog.Info(ctx, fmt.Sprintf("parent step (id: %s) not found, removing from state ...", parentId))
+		resp.State.RemoveResource(ctx)
 		return
 	}
 
