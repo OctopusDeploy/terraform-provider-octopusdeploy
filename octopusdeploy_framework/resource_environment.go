@@ -52,6 +52,9 @@ func (r *environmentTypeResource) Create(ctx context.Context, req resource.Creat
 	newEnvironment.AllowDynamicInfrastructure = data.AllowDynamicInfrastructure.ValueBool()
 	newEnvironment.UseGuidedFailure = data.UseGuidedFailure.ValueBool()
 	newEnvironment.SortOrder = util.GetNumber(data.SortOrder)
+	if !data.Slug.IsUnknown() {
+		newEnvironment.Slug = data.Slug.ValueString()
+	}
 
 	if !data.EnvironmentTags.IsNull() && !data.EnvironmentTags.IsUnknown() {
 		elements := data.EnvironmentTags.Elements()
@@ -128,6 +131,9 @@ func (r *environmentTypeResource) Update(ctx context.Context, req resource.Updat
 	updatedEnv.ID = env.ID
 	updatedEnv.SpaceID = env.SpaceID
 	updatedEnv.Slug = env.Slug
+	if !data.Slug.IsUnknown() && !data.Slug.IsNull() {
+		updatedEnv.Slug = data.Slug.ValueString()
+	}
 	updatedEnv.Description = data.Description.ValueString()
 	updatedEnv.AllowDynamicInfrastructure = data.AllowDynamicInfrastructure.ValueBool()
 	updatedEnv.UseGuidedFailure = data.UseGuidedFailure.ValueBool()

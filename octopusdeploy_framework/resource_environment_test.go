@@ -101,6 +101,66 @@ func TestAccOctopusDeployEnvironmentReplacement(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployEnvironmentSlug(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_environment." + localName
+	config := func(slug string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_environment" "%s" {
+				name = "Slug Test"
+				%s
+			}`, localName, slug)
+	}
+	checkOnServer := func(slug string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			env, err := environments.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if env.Slug != slug {
+				return fmt.Errorf("slug on the server = %q, want %q", env.Slug, slug)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccEnvironmentCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`slug = "custom-slug"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "slug", "custom-slug"),
+					checkOnServer("custom-slug"),
+				),
+			},
+			{
+				Config: config(`slug = "custom-slug-changed"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "slug", "custom-slug-changed"),
+					checkOnServer("custom-slug-changed"),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				// Removing slug from config keeps the server value.
+				Config: config(""),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "slug", "custom-slug-changed"),
+					checkOnServer("custom-slug-changed"),
+				),
+			},
+		},
+	})
+}
+
 func testAccEnvironment(localName string, name string, description string, allowDynamicInfrastructure bool, sortOrder int, useGuidedFailure bool) string {
 	return fmt.Sprintf(`resource "octopusdeploy_environment" "%s" {
 		allow_dynamic_infrastructure = "%v"
