@@ -137,6 +137,40 @@ func TestAccOctopusDeployUserRoleSupportedRestrictionsNotStored(t *testing.T) {
 	})
 }
 
+// The server works out the permission descriptions from the granted permissions, so changing the permissions changes
+// the descriptions in the same apply.
+func TestAccOctopusDeployUserRoleChangePermissions(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_user_role." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(spacePermissions string, systemPermissions string) string {
+		return fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
+			name                       = "%s"
+			granted_space_permissions  = [%s]
+			granted_system_permissions = [%s]
+		}`, localName, name, spacePermissions, systemPermissions)
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccUserRoleCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`"AccountView"`, `"SpaceView"`),
+				Check:  resource.TestCheckResourceAttr(prefix, "space_permission_descriptions.#", "1"),
+			},
+			{
+				Config: config(`"AccountView", "AccountCreate"`, `"SpaceView", "TeamView"`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "space_permission_descriptions.#", "2"),
+					resource.TestCheckResourceAttr(prefix, "system_permission_descriptions.#", "2"),
+				),
+			},
+		},
+	})
+}
+
 func testAccUserRoleBasic(localName string, name string) string {
 	return fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
 		name = "%s"

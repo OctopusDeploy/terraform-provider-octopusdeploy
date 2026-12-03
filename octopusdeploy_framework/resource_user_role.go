@@ -14,6 +14,7 @@ import (
 )
 
 var _ resource.ResourceWithImportState = &userRoleResource{}
+var _ resource.ResourceWithModifyPlan = &userRoleResource{}
 
 type userRoleResource struct {
 	*Config
@@ -133,6 +134,29 @@ func (r *userRoleResource) Delete(ctx context.Context, req resource.DeleteReques
 
 func (r *userRoleResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// ModifyPlan plans unknown permission descriptions when the granted permissions change. The server works the
+// descriptions out from the permissions, so the prior descriptions kept by UseStateForUnknown no longer apply.
+func (r *userRoleResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var config, plan, state schemas.UserRoleResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if config.SpacePermissionDescriptions.IsNull() && !plan.GrantedSpacePermissions.Equal(state.GrantedSpacePermissions) {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("space_permission_descriptions"), types.ListUnknown(types.StringType))...)
+	}
+	if config.SystemPermissionDescriptions.IsNull() && !plan.GrantedSystemPermissions.Equal(state.GrantedSystemPermissions) {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("system_permission_descriptions"), types.ListUnknown(types.StringType))...)
+	}
 }
 
 // expandUserRole builds the user role to send from the plan, as the SDK resource did: unset permissions are sent as
