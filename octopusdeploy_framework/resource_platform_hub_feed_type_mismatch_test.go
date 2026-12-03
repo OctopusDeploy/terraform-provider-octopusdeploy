@@ -17,6 +17,14 @@ func TestAccPlatformHubFeedImportOfAnotherTypeIsRejected(t *testing.T) {
 		"octopusdeploy_platform_hub_azure_container_registry_feed":       `feed_uri = "https://example.azurecr.io"`,
 		"octopusdeploy_platform_hub_docker_container_registry_feed":      `feed_uri = "https://index.docker.io"`,
 		"octopusdeploy_platform_hub_google_container_registry_feed":      `feed_uri = "https://gcr.io"`,
+		"octopusdeploy_platform_hub_artifactory_generic_feed":            "feed_uri = \"https://example.jfrog.io\"\n  repository = \"generic-local\"",
+		"octopusdeploy_platform_hub_github_repository_feed":              `feed_uri = "https://api.github.com"`,
+		"octopusdeploy_platform_hub_helm_feed":                           `feed_uri = "https://charts.example.com"`,
+		"octopusdeploy_platform_hub_maven_feed":                          `feed_uri = "https://repo.maven.apache.org/maven2/"`,
+		"octopusdeploy_platform_hub_npm_feed":                            `feed_uri = "https://registry.npmjs.org"`,
+		"octopusdeploy_platform_hub_nuget_feed":                          `feed_uri = "https://api.nuget.org/v3/index.json"`,
+		"octopusdeploy_platform_hub_oci_registry_feed":                   `feed_uri = "oci://registry-1.docker.io"`,
+		"octopusdeploy_platform_hub_pypi_feed":                           `feed_uri = "https://pypi.org"`,
 	}
 
 	for resourceType, attributes := range targets {
