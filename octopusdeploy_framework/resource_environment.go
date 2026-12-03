@@ -191,12 +191,8 @@ func updateEnvironment(ctx context.Context, data *schemas.EnvironmentTypeResourc
 	data.Slug = types.StringValue(environment.Slug)
 	data.Name = types.StringValue(environment.Name)
 	data.Description = types.StringValue(environment.Description)
-	if !data.AllowDynamicInfrastructure.IsNull() {
-		data.AllowDynamicInfrastructure = types.BoolValue(environment.AllowDynamicInfrastructure)
-	}
-	if !data.UseGuidedFailure.IsNull() {
-		data.UseGuidedFailure = types.BoolValue(environment.UseGuidedFailure)
-	}
+	data.AllowDynamicInfrastructure = types.BoolValue(environment.AllowDynamicInfrastructure)
+	data.UseGuidedFailure = types.BoolValue(environment.UseGuidedFailure)
 	data.SortOrder = types.Int64Value(int64(environment.SortOrder))
 
 	data.EnvironmentTags, _ = types.SetValueFrom(ctx, types.StringType, environment.EnvironmentTags)

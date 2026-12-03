@@ -38,6 +38,12 @@ func TestAccOctopusDeployEnvironmentBasic(t *testing.T) {
 				),
 				Config: testAccEnvironment(localName, name, description, allowDynamicInfrastructure, sortOrder, useGuidedFailure),
 			},
+			{
+				// Import used to leave allow_dynamic_infrastructure and use_guided_failure unset.
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
 		},
 	})
 }
