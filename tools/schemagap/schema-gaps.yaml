@@ -159,6 +159,9 @@ properties:
   - resource: octopusdeploy_platform_hub_version_control_username_password_settings
     property: Credentials
     reason: Exposed as the username and password attributes.
+  - resource: octopusdeploy_platform_hub_process_template
+    property: StarterTemplateId
+    reason: Terraform writes the configured steps and parameters, which would replace a starter template's.
 
   # Read-only status and bookkeeping the client structs carry.
   - resource: "*"
@@ -343,3 +346,9 @@ aliases:
   - resource: "*"
     property: ActionType
     attribute: type
+  - resource: octopusdeploy_platform_hub_process_template_share
+    property: IndividuallySharedSpaceIds
+    attribute: space_ids
+  - resource: octopusdeploy_platform_hub_process_template_share
+    property: ShareToAllSpaces
+    attribute: share_with_all_spaces

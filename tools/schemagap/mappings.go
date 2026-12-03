@@ -102,6 +102,9 @@ var mappings = []mapping{
 	{Resource: "octopusdeploy_platform_hub_certificate", Models: []string{"CreatePlatformHubCertificateCommand", "ModifyPlatformHubCertificateCommand"}},
 	{Resource: "octopusdeploy_platform_hub_policy", Models: []string{"CreateCompliancePolicyCommand", "ModifyCompliancePolicyCommand"}},
 	{Resource: "octopusdeploy_platform_hub_policy_version", Models: []string{"PublishCompliancePolicyCommand", "ModifyCompliancePolicyVersionActivationStatusCommand"}},
+	{Resource: "octopusdeploy_platform_hub_process_template", Models: []string{"CreateProcessTemplateCommand", "ModifyProcessTemplateCommand"}},
+	{Resource: "octopusdeploy_platform_hub_process_template_version", Models: []string{"CreateProcessTemplateVersionCommand"}},
+	{Resource: "octopusdeploy_platform_hub_process_template_share", Models: []string{"ShareProcessTemplateCommand"}},
 
 	// Platform Hub feeds: the swagger document has one feed model without the type-specific properties, so the client
 	// structs say what each type holds.
