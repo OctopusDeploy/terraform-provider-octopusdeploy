@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubprocesstemplates"
@@ -84,6 +85,7 @@ func (r *platformHubProjectTemplateResource) Create(ctx context.Context, req res
 	}
 
 	gitRef := plan.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	draft := platformhubprojecttemplates.ProjectTemplateDraft{
 		GitRef:      gitRef,
 		Name:        plan.Name.ValueString(),
@@ -161,6 +163,7 @@ func (r *platformHubProjectTemplateResource) Update(ctx context.Context, req res
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	updated, err := platformhubprojecttemplates.Update(r.Client, platformHubProjectTemplateFromModel(plan), plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Platform Hub project template", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -191,6 +194,7 @@ func (r *platformHubProjectTemplateResource) Delete(ctx context.Context, req res
 
 	// The server decides what happens to shares and published versions; Terraform does not unshare the template.
 	// change_description describes the configured content, so the deletion gets Octopus's own commit message.
+	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubprojecttemplates.Delete(r.Client, gitRef, slug, platformhubprojecttemplates.DeleteOptions{})
 	switch {
 	case err == nil || isNotFound(err):
@@ -298,4 +302,17 @@ func platformHubReadNotFound(ctx context.Context, resp *resource.ReadResponse, e
 		return true
 	}
 	return false
+}
+
+// platformHubBranchLocks serialises the commits this provider makes to a Platform Hub branch. The parts of a project
+// template are separate resources that Terraform applies in parallel, and Octopus fails a commit that races another
+// commit to the same branch ("cannot lock ref").
+var platformHubBranchLocks sync.Map
+
+// lockPlatformHubBranch locks a branch for a commit and returns the function that unlocks it.
+func lockPlatformHubBranch(gitRef string) func() {
+	value, _ := platformHubBranchLocks.LoadOrStore(strings.TrimPrefix(gitRef, "refs/heads/"), &sync.Mutex{})
+	mutex := value.(*sync.Mutex)
+	mutex.Lock()
+	return mutex.Unlock
 }

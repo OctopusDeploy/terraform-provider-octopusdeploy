@@ -58,6 +58,7 @@ func (r *platformHubProjectTemplateLifecycleResource) Create(ctx context.Context
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	created, err := platformhubprojecttemplates.AddLifecycle(r.Client, lifecycle, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating Platform Hub project template lifecycle", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -110,6 +111,7 @@ func (r *platformHubProjectTemplateLifecycleResource) Update(ctx context.Context
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	updated, err := platformhubprojecttemplates.UpdateLifecycle(r.Client, lifecycle, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Platform Hub project template lifecycle", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -128,6 +130,7 @@ func (r *platformHubProjectTemplateLifecycleResource) Delete(ctx context.Context
 	}
 
 	gitRef := state.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubprojecttemplates.DeleteLifecycle(r.Client, gitRef, state.TemplateSlug.ValueString(), state.Slug.ValueString(), "")
 	if err != nil && !isNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting Platform Hub project template lifecycle", platformHubGitWriteError(gitRef, err))

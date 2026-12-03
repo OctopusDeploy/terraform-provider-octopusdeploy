@@ -108,6 +108,7 @@ func (r *platformHubProjectTemplateParametersResource) Delete(ctx context.Contex
 	}
 
 	gitRef := state.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	_, err := platformhubprojecttemplates.UpdateParameterSet(r.Client, gitRef, &platformhubprojecttemplates.ParameterSet{
 		ProjectTemplateSlug: state.TemplateSlug.ValueString(),
 		Parameters:          []*platformhubprojecttemplates.Parameter{},
@@ -118,6 +119,7 @@ func (r *platformHubProjectTemplateParametersResource) Delete(ctx context.Contex
 }
 
 func (r *platformHubProjectTemplateParametersResource) write(ctx context.Context, plan *schemas.PlatformHubProjectTemplateParametersModel) diag.Diagnostics {
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	parameters, diags := platformHubProjectTemplateParametersFromModel(ctx, plan.Parameters)
 	if diags.HasError() {
 		return diags

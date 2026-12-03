@@ -126,6 +126,7 @@ func (r *platformHubProjectTemplateProcessResource) Delete(ctx context.Context, 
 	}
 
 	gitRef := state.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	_, err := platformhubprojecttemplates.UpdateDeploymentProcess(r.Client, &platformhubprojecttemplates.DeploymentProcess{
 		ProjectTemplateSlug: state.TemplateSlug.ValueString(),
 		GitRef:              gitRef,
@@ -137,6 +138,7 @@ func (r *platformHubProjectTemplateProcessResource) Delete(ctx context.Context, 
 }
 
 func (r *platformHubProjectTemplateProcessResource) write(ctx context.Context, plan *schemas.PlatformHubProjectTemplateProcessModel) diag.Diagnostics {
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	elements, diags := platformHubProjectTemplateElementsFromModel(ctx, plan.Elements)
 	if diags.HasError() {
 		return diags

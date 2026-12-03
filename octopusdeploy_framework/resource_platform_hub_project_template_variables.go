@@ -109,6 +109,7 @@ func (r *platformHubProjectTemplateVariablesResource) Delete(ctx context.Context
 	}
 
 	gitRef := state.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	_, err := platformhubprojecttemplates.UpdateVariableSet(r.Client, gitRef, &platformhubprojecttemplates.VariableSet{
 		ProjectTemplateSlug: state.TemplateSlug.ValueString(),
 		Variables:           []*platformhubprojecttemplates.Variable{},
@@ -119,6 +120,7 @@ func (r *platformHubProjectTemplateVariablesResource) Delete(ctx context.Context
 }
 
 func (r *platformHubProjectTemplateVariablesResource) write(ctx context.Context, plan *schemas.PlatformHubProjectTemplateVariablesModel) diag.Diagnostics {
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	var diags diag.Diagnostics
 	variables := make([]*platformhubprojecttemplates.Variable, 0, len(plan.Variables))
 	for _, model := range plan.Variables {

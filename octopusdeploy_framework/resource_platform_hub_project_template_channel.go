@@ -56,6 +56,7 @@ func (r *platformHubProjectTemplateChannelResource) Create(ctx context.Context, 
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	created, err := platformhubprojecttemplates.AddChannel(r.Client, channel, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating Platform Hub project template channel", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -113,6 +114,7 @@ func (r *platformHubProjectTemplateChannelResource) Update(ctx context.Context, 
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	updated, err := platformhubprojecttemplates.UpdateChannel(r.Client, channel, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Platform Hub project template channel", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -131,6 +133,7 @@ func (r *platformHubProjectTemplateChannelResource) Delete(ctx context.Context, 
 	}
 
 	gitRef := state.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubprojecttemplates.DeleteChannel(r.Client, gitRef, state.TemplateSlug.ValueString(), state.Slug.ValueString(), "")
 	if err != nil && !isNotFound(err) {
 		resp.Diagnostics.AddError("Error deleting Platform Hub project template channel", platformHubGitWriteError(gitRef, err))
