@@ -156,6 +156,131 @@ func TestAccOctopusDeployScopedUserRoleImport(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployScopedUserRoleProjectsAndTenants(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_scoped_user_role." + localName
+
+	config := func(scopes string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_user_role" "role" {
+				name                      = "%s"
+				granted_space_permissions = ["ProjectView", "TenantView"]
+			}
+
+			resource "octopusdeploy_project" "one" {
+				name             = "One"
+				lifecycle_id     = "%s"
+				project_group_id = "%s"
+			}
+
+			resource "octopusdeploy_project" "two" {
+				name             = "Two"
+				lifecycle_id     = "%s"
+				project_group_id = "%s"
+			}
+
+			resource "octopusdeploy_tenant" "alpha" {
+				name = "Alpha"
+			}
+
+			resource "octopusdeploy_tenant" "beta" {
+				name = "Beta"
+			}
+
+			resource "octopusdeploy_scoped_user_role" "%s" {
+				space_id     = "%s"
+				team_id      = "teams-everyone"
+				user_role_id = octopusdeploy_user_role.role.id
+				%s
+			}`, localName, space.LifecycleID, space.ProjectGroupID, space.LifecycleID, space.ProjectGroupID, localName, space.ID, scopes)
+	}
+	checkOnServer := func(projects, tenants []string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			role, err := space.Client.ScopedUserRoles.GetByID(s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			ids := func(names []string, resourceType string) []string {
+				var result []string
+				for _, n := range names {
+					result = append(result, s.RootModule().Resources[resourceType+"."+n].Primary.ID)
+				}
+				return result
+			}
+			if !sameElements(role.ProjectIDs, ids(projects, "octopusdeploy_project")) || !sameElements(role.TenantIDs, ids(tenants, "octopusdeploy_tenant")) {
+				return fmt.Errorf("scoped user role on the server has projects %v and tenants %v", role.ProjectIDs, role.TenantIDs)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccScopedUserRoleCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`
+				project_ids = [octopusdeploy_project.one.id]
+				tenant_ids  = [octopusdeploy_tenant.alpha.id]`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "project_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(prefix, "project_ids.*", "octopusdeploy_project.one", "id"),
+					resource.TestCheckResourceAttr(prefix, "tenant_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(prefix, "tenant_ids.*", "octopusdeploy_tenant.alpha", "id"),
+					checkOnServer([]string{"one"}, []string{"alpha"}),
+				),
+			},
+			{
+				Config: config(`
+				project_ids = [octopusdeploy_project.one.id, octopusdeploy_project.two.id]
+				tenant_ids  = [octopusdeploy_tenant.beta.id]`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "project_ids.#", "2"),
+					resource.TestCheckResourceAttr(prefix, "tenant_ids.#", "1"),
+					resource.TestCheckTypeSetElemAttrPair(prefix, "tenant_ids.*", "octopusdeploy_tenant.beta", "id"),
+					checkOnServer([]string{"one", "two"}, []string{"beta"}),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				// The attributes are Optional+Computed, so clearing them needs empty sets.
+				Config: config(`
+				project_ids = []
+				tenant_ids  = []`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "project_ids.#", "0"),
+					resource.TestCheckResourceAttr(prefix, "tenant_ids.#", "0"),
+					checkOnServer(nil, nil),
+				),
+			},
+		},
+	})
+}
+
+// sameElements reports whether two string slices hold the same values, ignoring order.
+func sameElements(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	counts := map[string]int{}
+	for _, v := range a {
+		counts[v]++
+	}
+	for _, v := range b {
+		counts[v]--
+		if counts[v] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
 func testAccScopedUserRoleBasic(localName, userRoleLocalName, userRoleName, spaceID string) string {
 	return providerSpaceConfig(spaceID) + fmt.Sprintf(`
 	resource "octopusdeploy_user_role" "%s" {
