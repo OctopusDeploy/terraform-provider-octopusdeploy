@@ -5,6 +5,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/feeds"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubaccounts"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubfeeds"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/workerpools"
 )
 
@@ -45,6 +46,7 @@ var (
 	poolModels    = []string{"CreateWorkerPoolCommand", "ModifyWorkerPoolCommand"}
 	triggerModels = []string{"CreateProjectTriggerCommand", "ModifyProjectTriggerCommand"}
 	hubAccount    = []string{"CreatePlatformHubAccountCommand", "ModifyPlatformHubAccountCommand"}
+	hubFeed       = []string{"CreatePlatformHubFeedCommand", "ModifyPlatformHubFeedCommand"}
 	stepModels    = []string{"DeploymentStepResource", "DeploymentActionResource"}
 )
 
@@ -97,6 +99,24 @@ var mappings = []mapping{
 	{Resource: "octopusdeploy_platform_hub_git_credential", Models: []string{"CreatePlatformHubGitCredentialCommand", "ModifyPlatformHubGitCredentialCommand"}, Covers: []string{"CreatePlatformHubGitCredentialCommandV2"}},
 	{Resource: "octopusdeploy_platform_hub_version_control_anonymous_settings", Models: []string{"ModifyPlatformHubVersionControlSettingsCommand"}},
 	{Resource: "octopusdeploy_platform_hub_version_control_username_password_settings", Models: []string{"ModifyPlatformHubVersionControlSettingsCommand"}},
+	{Resource: "octopusdeploy_platform_hub_certificate", Models: []string{"CreatePlatformHubCertificateCommand", "ModifyPlatformHubCertificateCommand"}},
+
+	// Platform Hub feeds: the swagger document has one feed model without the type-specific properties, so the client
+	// structs say what each type holds.
+	{Resource: "octopusdeploy_platform_hub_artifactory_generic_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubArtifactoryGenericFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_aws_elastic_container_registry_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubAwsElasticContainerRegistryFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_azure_container_registry_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubAzureContainerRegistryFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_docker_container_registry_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubDockerFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_gcs_storage_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubGcsStorageFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_github_repository_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubGitHubFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_google_container_registry_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubGoogleContainerRegistryFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_helm_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubHelmFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_maven_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubMavenFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_npm_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubNpmFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_nuget_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubNuGetFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_oci_registry_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubOciRegistryFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_pypi_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubPyPiFeed{}}},
+	{Resource: "octopusdeploy_platform_hub_s3_feed", Models: hubFeed, Client: []any{platformhubfeeds.PlatformHubS3Feed{}}},
 
 	// Feeds
 	feed("octopusdeploy_artifactory_generic_feed", "ArtifactoryGeneric", feeds.ArtifactoryGenericFeed{}),

@@ -212,6 +212,21 @@ properties:
   - resource: octopusdeploy_project
     property: ChangeDescription
     reason: Commit message for version controlled changes, not stored configuration.
+  - resource: octopusdeploy_platform_hub_azure_container_registry_feed
+    property: PackageAcquisitionLocationOptions
+    reason: The server sets it from the feed type and ignores it on create and modify.
+  - resource: octopusdeploy_platform_hub_gcs_storage_feed
+    property: PackageAcquisitionLocationOptions
+    reason: The server sets it from the feed type and ignores it on create and modify.
+  - resource: octopusdeploy_platform_hub_google_container_registry_feed
+    property: PackageAcquisitionLocationOptions
+    reason: The server sets it from the feed type and ignores it on create and modify.
+  - resource: octopusdeploy_platform_hub_oci_registry_feed
+    property: PackageAcquisitionLocationOptions
+    reason: The server sets it from the feed type and ignores it on create and modify.
+  - resource: octopusdeploy_platform_hub_s3_feed
+    property: PackageAcquisitionLocationOptions
+    reason: The server sets it from the feed type and ignores it on create and modify.
 
   # Not applicable to the resource type.
   - resource: octopusdeploy_aws_elastic_container_registry
@@ -260,6 +275,9 @@ aliases:
     property: ServiceManagementEndpointSuffix
     attribute: storage_endpoint_suffix
   - resource: octopusdeploy_nuget_feed
+    property: EnhancedMode
+    attribute: is_enhanced_mode
+  - resource: octopusdeploy_platform_hub_nuget_feed
     property: EnhancedMode
     attribute: is_enhanced_mode
   - resource: octopusdeploy_ssh_connection_worker
