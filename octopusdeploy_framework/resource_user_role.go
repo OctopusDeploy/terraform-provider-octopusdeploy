@@ -199,11 +199,16 @@ func expandNonEmptyStringList(ctx context.Context, list types.List, diags *diag.
 }
 
 // flattenPlannedUserRole copies a user role returned by create or update onto the plan. The server can ignore the
-// permission and restriction lists it is sent (it never stores supported_restrictions), which the SDK accepted, so
-// known planned lists are kept and the difference shows on the next refresh, as it did with the SDK.
+// permission and restriction lists it is sent (it never stores supported_restrictions), and can_be_deleted (it is
+// always true for a custom role), which the SDK accepted, so known planned values are kept and the difference shows
+// on the next refresh, as it did with the SDK.
 func flattenPlannedUserRole(plan *schemas.UserRoleResourceModel, userRole *userroles.UserRole) {
 	planned := *plan
 	flattenUserRole(plan, userRole)
+
+	if !planned.CanBeDeleted.IsUnknown() {
+		plan.CanBeDeleted = planned.CanBeDeleted
+	}
 
 	if !planned.GrantedSpacePermissions.IsUnknown() {
 		plan.GrantedSpacePermissions = planned.GrantedSpacePermissions

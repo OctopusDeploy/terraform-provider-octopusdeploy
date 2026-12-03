@@ -171,6 +171,29 @@ func TestAccOctopusDeployUserRoleChangePermissions(t *testing.T) {
 	})
 }
 
+// Octopus Server ignores CanBeDeleted on a custom role and always returns true. As with the SDK, applying false
+// succeeds and the next plan shows the difference, rather than failing the apply.
+func TestAccOctopusDeployUserRoleCanBeDeletedFalse(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
+		name           = "%s"
+		can_be_deleted = false
+	}`, localName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha))
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccUserRoleCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config:             config,
+				Check:              resource.TestCheckResourceAttr("octopusdeploy_user_role."+localName, "can_be_deleted", "false"),
+				ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
 func testAccUserRoleBasic(localName string, name string) string {
 	return fmt.Sprintf(`resource "octopusdeploy_user_role" "%s" {
 		name = "%s"
