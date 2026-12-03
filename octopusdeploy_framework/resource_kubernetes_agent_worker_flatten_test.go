@@ -7,6 +7,8 @@ import (
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -58,4 +60,22 @@ func TestKubernetesAgentWorkerKeepsUpgradeLockedFromPriorState(t *testing.T) {
 
 	require.False(t, diags.HasError())
 	assert.True(t, state.UpgradeLocked.IsNull())
+}
+
+// Octopus Server sorts worker pool IDs, so the planned order is kept when the server returns the same IDs.
+func TestKubernetesAgentWorkerKeepsWorkerPoolOrder(t *testing.T) {
+	worker := kubernetesAgentWorkerFromServer(t, "poll://abcdef0123456789/")
+	worker.WorkerPoolIDs = []string{"WorkerPools-1", "WorkerPools-2"}
+
+	prior := schemas.KubernetesAgentWorkerResourceModel{
+		WorkerPoolIDs: types.ListValueMust(types.StringType, []attr.Value{types.StringValue("WorkerPools-2"), types.StringValue("WorkerPools-1")}),
+	}
+	state, diags := flattenKubernetesAgentWorkerResource(context.Background(), worker, &prior)
+	require.False(t, diags.HasError())
+	assert.Equal(t, prior.WorkerPoolIDs, state.WorkerPoolIDs)
+
+	prior.WorkerPoolIDs = types.ListValueMust(types.StringType, []attr.Value{types.StringValue("WorkerPools-3")})
+	state, diags = flattenKubernetesAgentWorkerResource(context.Background(), worker, &prior)
+	require.False(t, diags.HasError())
+	assert.Equal(t, []string{"WorkerPools-1", "WorkerPools-2"}, util.ExpandStringList(state.WorkerPoolIDs))
 }

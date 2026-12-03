@@ -213,9 +213,8 @@ func flattenKubernetesAgentWorkerResource(ctx context.Context, worker *machines.
 		model.Uri = prior.Uri
 	}
 
-	workerPoolIDs, d := types.ListValueFrom(ctx, types.StringType, worker.WorkerPoolIDs)
-	diags.Append(d...)
-	model.WorkerPoolIDs = workerPoolIDs
+	// The server sorts worker pool IDs. Keep the planned or prior order when it holds the same IDs.
+	model.WorkerPoolIDs = util.StringListKeepingOrder(prior.WorkerPoolIDs, worker.WorkerPoolIDs)
 
 	return model, diags
 }

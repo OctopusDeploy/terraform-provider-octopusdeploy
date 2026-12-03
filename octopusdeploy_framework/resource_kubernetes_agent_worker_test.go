@@ -18,7 +18,7 @@ func TestAccOctopusDeployKubernetesAgentWorkerBasic(t *testing.T) {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	uri := "poll://abcdef0123456789/"
 	thumbprint := "1234567890ABCDEF1234567890ABCDEF12345678"
-	
+
 	workerPoolLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	workerPoolName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
@@ -95,7 +95,7 @@ func TestAccOctopusDeployKubernetesAgentWorkerWithUpgradeLocked(t *testing.T) {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	uri := "poll://abcdef0123456789/"
 	thumbprint := "1234567890ABCDEF1234567890ABCDEF12345678"
-	
+
 	workerPoolLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	workerPoolName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
@@ -159,6 +159,51 @@ func TestAccOctopusDeployKubernetesAgentWorkerUriCasing(t *testing.T) {
 	})
 }
 
+// Octopus Server returns worker pool IDs sorted, so a configured list in another order must be kept after apply.
+func TestAccOctopusDeployKubernetesAgentWorkerKeepsWorkerPoolOrder(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_kubernetes_agent_worker." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	pool1 := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	pool2 := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := fmt.Sprintf(`
+	resource "octopusdeploy_static_worker_pool" "%[1]s" {
+		name = "%[1]s"
+	}
+
+	resource "octopusdeploy_static_worker_pool" "%[2]s" {
+		name = "%[2]s"
+	}
+
+	resource "octopusdeploy_kubernetes_agent_worker" "%[3]s" {
+		name               = "%[4]s"
+		uri                = "poll://abcdef0123456789/"
+		thumbprint         = "1234567890ABCDEF1234567890ABCDEF12345678"
+		worker_pool_ids    = reverse(sort([octopusdeploy_static_worker_pool.%[1]s.id, octopusdeploy_static_worker_pool.%[2]s.id]))
+		communication_mode = "Polling"
+	}`, pool1, pool2, localName, name)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccKubernetesAgentWorkerCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check: resource.ComposeTestCheckFunc(
+					testAccKubernetesAgentWorkerExists(prefix),
+					resource.TestCheckResourceAttr(prefix, "worker_pool_ids.#", "2"),
+				),
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployKubernetesAgentWorkerImport(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resourceName := "octopusdeploy_kubernetes_agent_worker." + localName
@@ -166,7 +211,7 @@ func TestAccOctopusDeployKubernetesAgentWorkerImport(t *testing.T) {
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	uri := "poll://abcdef0123456789/"
 	thumbprint := "1234567890ABCDEF1234567890ABCDEF12345678"
-	
+
 	workerPoolLocalName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	workerPoolName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
