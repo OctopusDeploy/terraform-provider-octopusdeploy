@@ -167,7 +167,10 @@ func (s *spaceResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	// update the api resource
 	spaceResult.Name = plan.Name.ValueString()
-	spaceResult.Slug = plan.Slug.ValueString()
+	// An unconfigured slug is unknown in the plan; keep the server's slug rather than sending "".
+	if !plan.Slug.IsUnknown() {
+		spaceResult.Slug = plan.Slug.ValueString()
+	}
 	spaceResult.Description = plan.Description.ValueString()
 	spaceResult.IsDefault = plan.IsDefault.ValueBool()
 	spaceResult.TaskQueueStopped = plan.IsTaskQueueStopped.ValueBool()

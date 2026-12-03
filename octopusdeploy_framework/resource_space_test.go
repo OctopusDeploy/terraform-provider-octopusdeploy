@@ -18,9 +18,9 @@ func TestAccOctopusDeploySpaceBasic(t *testing.T) {
 	slug := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:                 testSpaceCheckDestroy,
-		ProtoV6ProviderFactories:     ProtoV6ProviderFactories(),
-		PreCheck:                     func() { TestAccPreCheck(t) },
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Check: resource.ComposeTestCheckFunc(
@@ -48,9 +48,9 @@ func TestAccOctopusDeploySpaceUpdate(t *testing.T) {
 	newDescription := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:                 testSpaceCheckDestroy,
-		ProtoV6ProviderFactories:     ProtoV6ProviderFactories(),
-		PreCheck:                     func() { TestAccPreCheck(t) },
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Check: resource.ComposeTestCheckFunc(
@@ -82,9 +82,9 @@ func TestAccOctopusDeploySpaceWithTaskQueueStopped(t *testing.T) {
 	slug := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:                 testSpaceCheckDestroy,
-		ProtoV6ProviderFactories:     ProtoV6ProviderFactories(),
-		PreCheck:                     func() { TestAccPreCheck(t) },
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Check: resource.ComposeTestCheckFunc(
@@ -107,9 +107,9 @@ func TestAccOctopusDeploySpaceImport(t *testing.T) {
 	slug := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
 	resource.Test(t, resource.TestCase{
-		CheckDestroy:                 testSpaceCheckDestroy,
-		ProtoV6ProviderFactories:     ProtoV6ProviderFactories(),
-		PreCheck:                     func() { TestAccPreCheck(t) },
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
 		Steps: []resource.TestStep{
 			{
 				Config: testSpaceBasic(localName, name, slug),
@@ -122,6 +122,45 @@ func TestAccOctopusDeploySpaceImport(t *testing.T) {
 					"space_managers_teams",
 				},
 			},
+		},
+	})
+}
+
+// Update used to send an empty slug when slug was not configured and store "" in state.
+func TestAccOctopusDeploySpaceSlugUnsetOnUpdate(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_space." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := func(description string) string {
+		return fmt.Sprintf(`resource "octopusdeploy_space" "%s" {
+			name                  = "%s"
+			description           = "%s"
+			is_task_queue_stopped = true
+			space_managers_teams  = ["teams-managers"]
+			lifecycle {
+				ignore_changes = [space_managers_teams]
+			}
+		}`, localName, name, description)
+	}
+	slugMatchesServer := func(s *terraform.State) error {
+		rs := s.RootModule().Resources[prefix]
+		space, err := spaces.GetByID(octoClient, rs.Primary.ID)
+		if err != nil {
+			return err
+		}
+		if space.Slug == "" || rs.Primary.Attributes["slug"] != space.Slug {
+			return fmt.Errorf("slug in state = %q, on the server = %q", rs.Primary.Attributes["slug"], space.Slug)
+		}
+		return nil
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testSpaceCheckDestroy,
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		Steps: []resource.TestStep{
+			{Config: config("first"), Check: slugMatchesServer},
+			{Config: config("second"), Check: slugMatchesServer},
 		},
 	})
 }
@@ -160,7 +199,6 @@ func testSpaceWithTaskQueueStopped(localName string, name string, slug string) s
 		}
 	}`, localName, name, slug)
 }
-
 
 func testSpaceExists(resourceName string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
