@@ -20,6 +20,7 @@ import (
 
 var _ resource.Resource = &projectResource{}
 var _ resource.ResourceWithImportState = &projectResource{}
+var _ resource.ResourceWithModifyPlan = &projectResource{}
 
 type projectResource struct {
 	*Config
@@ -39,6 +40,28 @@ func (r *projectResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 
 func (r *projectResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.Config = ResourceConfiguration(req, resp)
+}
+
+// ModifyPlan keeps discrete_channel_release and is_discrete_channel_release in step, since both map to the
+// same server field. Without this, UseStateForUnknown kept the stale value of whichever one was not configured.
+func (r *projectResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+
+	var configDeprecated, configCurrent, planCurrent types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("discrete_channel_release"), &configDeprecated)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("is_discrete_channel_release"), &configCurrent)...)
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("is_discrete_channel_release"), &planCurrent)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	if !configDeprecated.IsNull() && configCurrent.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("is_discrete_channel_release"), configDeprecated)...)
+	} else if configDeprecated.IsNull() {
+		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("discrete_channel_release"), planCurrent)...)
+	}
 }
 
 func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {

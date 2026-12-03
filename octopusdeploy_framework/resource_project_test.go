@@ -123,6 +123,51 @@ func TestAccProjectWithUpdate(t *testing.T) {
 	})
 }
 
+// Both attributes map to IsDiscreteChannelRelease. Changing one used to leave the other at its old planned
+// value, which failed with an inconsistent result after apply.
+func TestAccProjectDiscreteChannelRelease(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_project." + localName
+	config := func(attribute string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_project" "%s" {
+				name             = "%s"
+				lifecycle_id     = "%s"
+				project_group_id = "%s"
+				%s
+			}`, localName, localName, space.LifecycleID, space.ProjectGroupID, attribute)
+	}
+	checks := func(value bool) resource.TestCheckFunc {
+		return resource.ComposeTestCheckFunc(
+			resource.TestCheckResourceAttr(prefix, "discrete_channel_release", fmt.Sprint(value)),
+			resource.TestCheckResourceAttr(prefix, "is_discrete_channel_release", fmt.Sprint(value)),
+			func(s *terraform.State) error {
+				project, err := projects.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+				if err != nil {
+					return err
+				}
+				if project.IsDiscreteChannelRelease != value {
+					return fmt.Errorf("IsDiscreteChannelRelease on the server = %v, want %v", project.IsDiscreteChannelRelease, value)
+				}
+				return nil
+			},
+		)
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config("is_discrete_channel_release = true"), Check: checks(true)},
+			{Config: config("is_discrete_channel_release = false"), Check: checks(false)},
+			{Config: config("discrete_channel_release = true"), Check: checks(true)},
+			{Config: config("discrete_channel_release = false"), Check: checks(false)},
+			{Config: config(""), Check: checks(false)},
+		},
+	})
+}
+
 func testAccProjectBasic(lifecycleLocalName string, lifecycleName string, projectGroupLocalName string, projectGroupName string, localName string, name string, description string, templateCount int) string {
 	projectGroup := internaltest.NewProjectGroupTestOptions()
 	projectGroup.LocalName = projectGroupLocalName
