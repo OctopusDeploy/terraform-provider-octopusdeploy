@@ -127,12 +127,9 @@ func (r *variableTypeResource) Read(ctx context.Context, req resource.ReadReques
 	variable, err := variables.GetByID(r.Config.Client, data.SpaceID.ValueString(), variableOwnerID.ValueString(), data.ID.ValueString())
 
 	if err != nil {
-		apiError := errors.ProcessApiErrorV2(ctx, resp, data, err, schemas.VariableResourceDescription)
-		if apiError != nil {
+		// A 404 removes the variable from state, so Terraform plans to create it again. Other errors are reported.
+		if apiError := errors.ProcessApiErrorV2(ctx, resp, data, err, schemas.VariableResourceDescription); apiError != nil {
 			resp.Diagnostics.AddError("unable to load variable", apiError.Error())
-		} else {
-			// If this is a non-API error just log warning and return early
-			resp.Diagnostics.AddWarning(fmt.Sprintf("Error loading %s, with variable Id [%s]", schemas.VariableResourceDescription, data.ID.ValueString()), err.Error())
 		}
 		return
 	}
