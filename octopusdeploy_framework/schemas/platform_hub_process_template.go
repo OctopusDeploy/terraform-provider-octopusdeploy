@@ -277,7 +277,7 @@ func (p PlatformHubProcessTemplateSchema) GetResourceSchema() resourceSchema.Sch
 			},
 			"change_description": util.ResourceString().
 				Optional().
-				Description("The commit message for the commits Terraform makes. Octopus writes its own message when not set. Changing only this does not make a commit.").
+				Description("The commit message for the commits that create and update the template. Octopus writes its own message when not set, and for the commit that deletes the template on destroy. Changing only this does not make a commit.").
 				Build(),
 		},
 	}

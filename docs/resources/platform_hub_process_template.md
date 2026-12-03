@@ -94,7 +94,7 @@ resource "octopusdeploy_platform_hub_process_template" "example" {
 
 ### Optional
 
-- `change_description` (String) The commit message for the commits Terraform makes. Octopus writes its own message when not set. Changing only this does not make a commit.
+- `change_description` (String) The commit message for the commits that create and update the template. Octopus writes its own message when not set, and for the commit that deletes the template on destroy. Changing only this does not make a commit.
 - `description` (String) The description of this process template.
 - `icon` (Attributes) The icon shown for this process template. (see [below for nested schema](#nestedatt--icon))
 - `parameters` (Attributes List) The parameters that projects using the template provide values for. Steps refer to a parameter by its name, as a variable (`#{Name}`) or in `worker_pool_variable`. (see [below for nested schema](#nestedatt--parameters))
