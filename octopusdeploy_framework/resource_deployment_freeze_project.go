@@ -88,14 +88,21 @@ func (d *deploymentFreezeProjectResource) Read(ctx context.Context, req resource
 
 	freeze, err := deploymentfreezes.GetById(d.Client, freezeId)
 	if err != nil {
-		apiError := err.(*core.APIError)
-		if apiError.StatusCode != http.StatusNotFound {
-			resp.Diagnostics.AddError("unable to load deployment freeze", err.Error())
+		if apiError, ok := err.(*core.APIError); ok && apiError.StatusCode == http.StatusNotFound {
+			resp.State.RemoveResource(ctx)
 			return
 		}
+		resp.Diagnostics.AddError("unable to load deployment freeze", err.Error())
+		return
 	}
 
-	data.EnvironmentIDs = mapEnvironmentIds(freeze.ProjectEnvironmentScope[projectId])
+	environmentIds, ok := freeze.ProjectEnvironmentScope[projectId]
+	if !ok {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+
+	data.EnvironmentIDs = mapEnvironmentIds(environmentIds)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	util.Read(ctx, description)
 }
@@ -156,11 +163,12 @@ func (d *deploymentFreezeProjectResource) Delete(ctx context.Context, req resour
 
 	freeze, err := deploymentfreezes.GetById(d.Client, data.DeploymentFreezeID.ValueString())
 	if err != nil {
-		apiError := err.(*core.APIError)
-		if apiError.StatusCode != http.StatusNotFound {
-			resp.Diagnostics.AddError("unable to load deployment freeze", err.Error())
+		// A deleted freeze took the project scope with it.
+		if apiError, ok := err.(*core.APIError); ok && apiError.StatusCode == http.StatusNotFound {
 			return
 		}
+		resp.Diagnostics.AddError("unable to load deployment freeze", err.Error())
+		return
 	}
 
 	delete(freeze.ProjectEnvironmentScope, data.ProjectID.ValueString())
