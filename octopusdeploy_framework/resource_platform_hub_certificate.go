@@ -2,8 +2,11 @@ package octopusdeploy_framework
 
 import (
 	"context"
+	"fmt"
 
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/certificates"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/newclient"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubcertificates"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
@@ -15,9 +18,13 @@ import (
 )
 
 var _ resource.ResourceWithImportState = &platformHubCertificateResource{}
+var _ resource.ResourceWithModifyPlan = &platformHubCertificateResource{}
 
 // deletePlatformHubCertificate deletes an archived Platform Hub certificate. Tests replace it.
-var deletePlatformHubCertificate = platformhubcertificates.Delete
+var deletePlatformHubCertificate = deleteArchivedPlatformHubCertificate
+
+// maxPlatformHubCertificateDeletes bounds the deletes of one certificate: one per archived copy plus the last one.
+const maxPlatformHubCertificateDeletes = 1000
 
 type platformHubCertificateResource struct {
 	*Config
@@ -41,6 +48,47 @@ func (r *platformHubCertificateResource) Configure(_ context.Context, req resour
 
 func (r *platformHubCertificateResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// ModifyPlan marks the certificate details unknown when the certificate data or password changes, since replacing the
+// certificate data changes them.
+func (r *platformHubCertificateResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() {
+		return
+	}
+
+	var plan, state schemas.PlatformHubCertificateModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !platformHubCertificateReplaced(plan, state) {
+		return
+	}
+
+	plan.CertificateDataFormat = types.StringUnknown()
+	plan.HasPrivateKey = types.BoolUnknown()
+	plan.IsExpired = types.BoolUnknown()
+	plan.IssuerCommonName = types.StringUnknown()
+	plan.IssuerDistinguishedName = types.StringUnknown()
+	plan.IssuerOrganization = types.StringUnknown()
+	plan.NotAfter = types.StringUnknown()
+	plan.NotBefore = types.StringUnknown()
+	plan.SelfSigned = types.BoolUnknown()
+	plan.SerialNumber = types.StringUnknown()
+	plan.SignatureAlgorithmName = types.StringUnknown()
+	plan.SubjectAlternativeNames = types.ListUnknown(types.StringType)
+	plan.SubjectCommonName = types.StringUnknown()
+	plan.SubjectDistinguishedName = types.StringUnknown()
+	plan.SubjectOrganization = types.StringUnknown()
+	plan.Thumbprint = types.StringUnknown()
+	plan.Version = types.Int64Unknown()
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
+}
+
+func platformHubCertificateReplaced(plan, state schemas.PlatformHubCertificateModel) bool {
+	return !plan.CertificateData.Equal(state.CertificateData) || !plan.Password.Equal(state.Password)
 }
 
 func (r *platformHubCertificateResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -97,8 +145,20 @@ func (r *platformHubCertificateResource) Update(ctx context.Context, req resourc
 		return
 	}
 
-	// Only the name, slug and notes can change here: the other arguments replace the certificate.
-	certificate, err := platformhubcertificates.GetByID(r.Client, state.ID.ValueString())
+	id := state.ID.ValueString()
+
+	// The certificate data and password go to the replace endpoint. The certificate keeps its ID and slug, and the
+	// server keeps the previous certificate data as a new archived certificate.
+	if platformHubCertificateReplaced(plan, state) {
+		tflog.Debug(ctx, "Replacing Platform Hub certificate data", map[string]interface{}{"id": id})
+		replacement := certificates.NewReplacementCertificate(plan.CertificateData.ValueString(), plan.Password.ValueString())
+		if _, err := platformhubcertificates.Replace(r.Client, id, replacement); err != nil {
+			resp.Diagnostics.AddError("Error replacing Platform Hub certificate data", err.Error())
+			return
+		}
+	}
+
+	certificate, err := platformhubcertificates.GetByID(r.Client, id)
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Platform Hub certificate", err.Error())
 		return
@@ -145,6 +205,27 @@ func (r *platformHubCertificateResource) Delete(ctx context.Context, req resourc
 	if err := deletePlatformHubCertificate(r.Client, id); err != nil {
 		resp.Diagnostics.AddError("Error deleting Platform Hub certificate", "The certificate was archived but could not be deleted: "+err.Error())
 	}
+}
+
+// deleteArchivedPlatformHubCertificate deletes an archived certificate. Deleting a certificate whose data was replaced
+// restores the previous certificate data under the same ID, and removes that archived copy, so it deletes until the
+// certificate is gone.
+func deleteArchivedPlatformHubCertificate(client newclient.Client, id string) error {
+	for i := 0; i < maxPlatformHubCertificateDeletes; i++ {
+		if err := platformhubcertificates.Delete(client, id); err != nil {
+			if isNotFound(err) {
+				return nil
+			}
+			return err
+		}
+		if _, err := platformhubcertificates.GetByID(client, id); err != nil {
+			if isNotFound(err) {
+				return nil
+			}
+			return err
+		}
+	}
+	return fmt.Errorf("the certificate %s still exists after %d deletes", id, maxPlatformHubCertificateDeletes)
 }
 
 func flattenPlatformHubCertificate(certificate *platformhubcertificates.PlatformHubCertificate, model *schemas.PlatformHubCertificateModel) {

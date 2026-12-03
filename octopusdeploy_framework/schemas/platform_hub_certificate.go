@@ -49,7 +49,7 @@ type PlatformHubCertificateModel struct {
 
 func (c PlatformHubCertificateSchema) GetResourceSchema() resourceSchema.Schema {
 	return resourceSchema.Schema{
-		Description: "Manages a Platform Hub certificate in Octopus Deploy. Only the name, slug and notes can be changed in place; changing the certificate data or password replaces the certificate. Destroying the certificate archives it and then deletes it.",
+		Description: "Manages a Platform Hub certificate in Octopus Deploy. All arguments change in place: a change to the certificate data or password replaces the certificate data and keeps the certificate's ID and slug. Destroying the certificate archives it and then deletes it, together with the archived copies its replaced certificate data left behind.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id": GetIdResourceSchema(),
 			"name": util.ResourceString().
@@ -74,15 +74,13 @@ func (c PlatformHubCertificateSchema) GetResourceSchema() resourceSchema.Schema 
 				Required().
 				Sensitive().
 				Validators(stringvalidator.LengthAtLeast(1)).
-				PlanModifiers(stringplanmodifier.RequiresReplace()).
-				Description("The base64-encoded certificate: a PFX (PKCS #12) file, or PEM with the certificate and optionally its private key. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate.").
+				Description("The base64-encoded certificate: a PFX (PKCS #12) file, or PEM with the certificate and optionally its private key. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate data in place: the certificate keeps its ID and slug, and Octopus keeps the previous certificate data as an archived certificate with the same name, a new ID and `replaced_by` set to this certificate's ID. Those archived copies are listed with the archived Platform Hub certificates until this certificate is destroyed.").
 				Build(),
 			"password": util.ResourceString().
 				Optional().
 				Sensitive().
 				Validators(stringvalidator.LengthAtLeast(1)).
-				PlanModifiers(stringplanmodifier.RequiresReplace()).
-				Description("The password of a PFX certificate. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate.").
+				Description("The password of a PFX certificate. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate data in place, like a change to `certificate_data`.").
 				Build(),
 			"archived":                   platformHubCertificateComputedString("When the certificate was archived, empty while it is active."),
 			"certificate_data_format":    platformHubCertificateComputedString("The format of the certificate data: `Der`, `Pem`, `Pkcs12` or `Unknown`."),
@@ -115,8 +113,8 @@ func (c PlatformHubCertificateSchema) GetDatasourceSchema() datasourceSchema.Sch
 	return datasourceSchema.Schema{}
 }
 
-// The certificate details only change when the certificate data does, which replaces the certificate, so their
-// planned values come from state.
+// The certificate details only change when the certificate data or password does, so their planned values come from
+// state. ModifyPlan marks them unknown when those change.
 func platformHubCertificateComputedString(description string) resourceSchema.StringAttribute {
 	return util.ResourceString().
 		Computed().

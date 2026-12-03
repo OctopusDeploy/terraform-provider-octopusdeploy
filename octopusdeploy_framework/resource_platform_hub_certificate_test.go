@@ -26,6 +26,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"software.sslmate.com/src/go-pkcs12"
 )
 
@@ -44,7 +45,7 @@ func TestAccPlatformHubCertificateLifecycle(t *testing.T) {
 	pfx := generatePlatformHubTestPfx(t, commonName, password)
 	replacementPfx := generatePlatformHubTestPfx(t, replacementCommonName, replacementPassword)
 
-	var firstID string
+	var firstID, firstThumbprint string
 	resource.Test(t, resource.TestCase{
 		CheckDestroy:             testPlatformHubCertificateCheckDestroy,
 		PreCheck:                 func() { TestAccPreCheck(t) },
@@ -57,6 +58,7 @@ func TestAccPlatformHubCertificateLifecycle(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testPlatformHubCertificateExists(address),
 					captureStateAttribute(address, "id", &firstID),
+					captureStateAttribute(address, "thumbprint", &firstThumbprint),
 					resource.TestCheckResourceAttr(address, "name", name),
 					resource.TestCheckResourceAttr(address, "notes", "first notes"),
 					resource.TestCheckResourceAttrSet(address, "slug"),
@@ -104,18 +106,28 @@ func TestAccPlatformHubCertificateLifecycle(t *testing.T) {
 				),
 			},
 			{
-				// The server cannot change the certificate data or password in place, so they replace the certificate.
+				// The certificate data and password are replaced in place, along with a notes change.
 				Config: testPlatformHubCertificateConfig(localName, map[string]string{
-					"name": updatedName, "certificate_data": replacementPfx, "password": replacementPassword,
+					"name": updatedName, "notes": "replaced", "certificate_data": replacementPfx, "password": replacementPassword,
 				}),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
-					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionDestroyBeforeCreate)},
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate),
+						plancheck.ExpectUnknownValue(address, tfjsonpath.New("thumbprint")),
+					},
 				},
 				Check: resource.ComposeTestCheckFunc(
 					testPlatformHubCertificateExists(address),
-					testStateAttributeChanged(address, "id", &firstID),
+					resource.TestCheckResourceAttrPtr(address, "id", &firstID),
+					resource.TestCheckResourceAttr(address, "slug", slug),
+					resource.TestCheckResourceAttr(address, "notes", "replaced"),
 					resource.TestCheckResourceAttr(address, "subject_common_name", replacementCommonName),
+					resource.TestCheckResourceAttr(address, "subject_alternative_names.0", "DNS Name="+replacementCommonName),
 					resource.TestCheckResourceAttr(address, "password", replacementPassword),
+					resource.TestCheckResourceAttr(address, "archived", ""),
+					resource.TestCheckResourceAttr(address, "replaced_by", ""),
+					testStateAttributeChanged(address, "thumbprint", &firstThumbprint),
+					testPlatformHubCertificateArchivedCopies(address, 1),
 				),
 			},
 			{
@@ -128,6 +140,41 @@ func TestAccPlatformHubCertificateLifecycle(t *testing.T) {
 	})
 }
 
+// testPlatformHubCertificateArchivedCopies checks how many archived copies of replaced certificate data the server
+// keeps for the certificate.
+func testPlatformHubCertificateArchivedCopies(address string, expected int) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		attributes, err := stateAttributes(s, address)
+		if err != nil {
+			return err
+		}
+		copies, err := platformHubCertificateArchivedCopies(attributes["id"], attributes["name"])
+		if err != nil {
+			return err
+		}
+		if len(copies) != expected {
+			return fmt.Errorf("expected %d archived copies of Platform Hub certificate %s, found %d", expected, attributes["id"], len(copies))
+		}
+		return nil
+	}
+}
+
+// platformHubCertificateArchivedCopies returns the archived certificates that hold data replaced on the certificate.
+func platformHubCertificateArchivedCopies(id string, name string) ([]*platformhubcertificates.PlatformHubCertificate, error) {
+	query := platformhubcertificates.PlatformHubCertificatesQuery{Archived: true, PartialName: name, Take: 1000}
+	archived, err := platformhubcertificates.List(octoClient, query)
+	if err != nil {
+		return nil, err
+	}
+	var copies []*platformhubcertificates.PlatformHubCertificate
+	for _, certificate := range archived.Items {
+		if certificate.ReplacedBy == id {
+			copies = append(copies, certificate)
+		}
+	}
+	return copies, nil
+}
+
 func TestAccPlatformHubCertificatePem(t *testing.T) {
 	tolerateCertificateGitLookupFailures(t)
 
@@ -135,7 +182,10 @@ func TestAccPlatformHubCertificatePem(t *testing.T) {
 	address := "octopusdeploy_platform_hub_certificate." + localName
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	commonName := strings.ToLower(acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)) + ".example.com"
+	replacementCommonName := strings.ToLower(acctest.RandStringFromCharSet(10, acctest.CharSetAlpha)) + ".example.com"
+	password := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 
+	var firstID, firstThumbprint, secondThumbprint string
 	resource.Test(t, resource.TestCase{
 		CheckDestroy:             testPlatformHubCertificateCheckDestroy,
 		PreCheck:                 func() { TestAccPreCheck(t) },
@@ -147,6 +197,8 @@ func TestAccPlatformHubCertificatePem(t *testing.T) {
 				}),
 				Check: resource.ComposeTestCheckFunc(
 					testPlatformHubCertificateExists(address),
+					captureStateAttribute(address, "id", &firstID),
+					captureStateAttribute(address, "thumbprint", &firstThumbprint),
 					resource.TestCheckResourceAttr(address, "certificate_data_format", "Pem"),
 					resource.TestCheckResourceAttr(address, "has_private_key", "true"),
 					resource.TestCheckResourceAttr(address, "notes", ""),
@@ -155,10 +207,46 @@ func TestAccPlatformHubCertificatePem(t *testing.T) {
 				),
 			},
 			{
+				// Changing only the certificate data replaces it in place.
+				Config: testPlatformHubCertificateConfig(localName, map[string]string{
+					"name": name, "certificate_data": generatePlatformHubTestPem(t, replacementCommonName),
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testPlatformHubCertificateExists(address),
+					resource.TestCheckResourceAttrPtr(address, "id", &firstID),
+					resource.TestCheckResourceAttr(address, "certificate_data_format", "Pem"),
+					resource.TestCheckResourceAttr(address, "subject_common_name", replacementCommonName),
+					testStateAttributeChanged(address, "thumbprint", &firstThumbprint),
+					captureStateAttribute(address, "thumbprint", &secondThumbprint),
+					testPlatformHubCertificateArchivedCopies(address, 1),
+				),
+			},
+			{
+				// Adding a password with PFX data replaces it in place again.
+				Config: testPlatformHubCertificateConfig(localName, map[string]string{
+					"name": name, "certificate_data": generatePlatformHubTestPfx(t, commonName, password), "password": password,
+				}),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(address, plancheck.ResourceActionUpdate)},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					testPlatformHubCertificateExists(address),
+					resource.TestCheckResourceAttrPtr(address, "id", &firstID),
+					resource.TestCheckResourceAttr(address, "certificate_data_format", "Pkcs12"),
+					resource.TestCheckResourceAttr(address, "subject_common_name", commonName),
+					resource.TestCheckResourceAttr(address, "password", password),
+					testStateAttributeChanged(address, "thumbprint", &secondThumbprint),
+					testPlatformHubCertificateArchivedCopies(address, 2),
+				),
+			},
+			{
 				ResourceName:            address,
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"certificate_data"},
+				ImportStateVerifyIgnore: []string{"certificate_data", "password"},
 			},
 		},
 	})
@@ -256,6 +344,15 @@ func testPlatformHubCertificateCheckDestroy(s *terraform.State) error {
 	for _, rs := range s.RootModule().Resources {
 		if rs.Type != "octopusdeploy_platform_hub_certificate" {
 			continue
+		}
+
+		// Destroying the certificate also removes the archived copies of its replaced data.
+		copies, err := platformHubCertificateArchivedCopies(rs.Primary.ID, rs.Primary.Attributes["name"])
+		if err != nil {
+			return err
+		}
+		if len(copies) > 0 {
+			return fmt.Errorf("Platform Hub certificate (%s) still has %d archived copies", rs.Primary.ID, len(copies))
 		}
 
 		certificate, err := platformhubcertificates.GetByID(octoClient, rs.Primary.ID)

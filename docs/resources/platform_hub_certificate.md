@@ -3,12 +3,12 @@
 page_title: "octopusdeploy_platform_hub_certificate Resource - terraform-provider-octopusdeploy"
 subcategory: ""
 description: |-
-  Manages a Platform Hub certificate in Octopus Deploy. Only the name, slug and notes can be changed in place; changing the certificate data or password replaces the certificate. Destroying the certificate archives it and then deletes it.
+  Manages a Platform Hub certificate in Octopus Deploy. All arguments change in place: a change to the certificate data or password replaces the certificate data and keeps the certificate's ID and slug. Destroying the certificate archives it and then deletes it, together with the archived copies its replaced certificate data left behind.
 ---
 
 # octopusdeploy_platform_hub_certificate (Resource)
 
-Manages a Platform Hub certificate in Octopus Deploy. Only the name, slug and notes can be changed in place; changing the certificate data or password replaces the certificate. Destroying the certificate archives it and then deletes it.
+Manages a Platform Hub certificate in Octopus Deploy. All arguments change in place: a change to the certificate data or password replaces the certificate data and keeps the certificate's ID and slug. Destroying the certificate archives it and then deletes it, together with the archived copies its replaced certificate data left behind.
 
 ## Example Usage
 
@@ -26,13 +26,13 @@ resource "octopusdeploy_platform_hub_certificate" "example" {
 
 ### Required
 
-- `certificate_data` (String, Sensitive) The base64-encoded certificate: a PFX (PKCS #12) file, or PEM with the certificate and optionally its private key. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate.
+- `certificate_data` (String, Sensitive) The base64-encoded certificate: a PFX (PKCS #12) file, or PEM with the certificate and optionally its private key. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate data in place: the certificate keeps its ID and slug, and Octopus keeps the previous certificate data as an archived certificate with the same name, a new ID and `replaced_by` set to this certificate's ID. Those archived copies are listed with the archived Platform Hub certificates until this certificate is destroyed.
 - `name` (String) The name of this certificate.
 
 ### Optional
 
 - `notes` (String) Notes about this certificate.
-- `password` (String, Sensitive) The password of a PFX certificate. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate.
+- `password` (String, Sensitive) The password of a PFX certificate. Octopus never returns it, so Terraform keeps the configured value. Changing it replaces the certificate data in place, like a change to `certificate_data`.
 - `slug` (String) The unique slug of this certificate. Generated from the name when not set.
 
 ### Read-Only
