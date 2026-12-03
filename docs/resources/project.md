@@ -93,6 +93,7 @@ resource "octopusdeploy_project" "example" {
 - `is_version_controlled` (Boolean)
 - `jira_service_management_extension_settings` (Block List) Provides extension settings for the Jira Service Management (JSM) integration for this project. (see [below for nested schema](#nestedblock--jira_service_management_extension_settings))
 - `project_tags` (Set of String) A list of project tags associated with this resource.
+- `project_template` (Attributes) Creates the project from a Platform Hub project template. The template must have a published version that matches `version_mask` (`octopusdeploy_platform_hub_project_template_version`) and be shared with the project's space (`octopusdeploy_platform_hub_project_template_share`). Set the values of the template's parameters with `octopusdeploy_project_template_parameter_values`. Changing `version_mask` moves the project to another version in place; setting this on an existing project, or changing `slug`, replaces the project, since Octopus cannot change the template of a project. Removing it from the configuration leaves the project on its template. When the template manages channels and lifecycles, Octopus takes the project's lifecycle from the template, so set `lifecycle_id` to the slug of the template's lifecycle (the template's `lifecycle_slug`). (see [below for nested schema](#nestedatt--project_template))
 - `provisioning_runbook_id` (String) The ID of the runbook to run when provisioning an ephemeral environment for this project.
 - `release_creation_strategy` (Block List, Deprecated) (see [below for nested schema](#nestedblock--release_creation_strategy))
 - `release_notes_template` (String)
@@ -198,6 +199,20 @@ Required:
 - `connection_id` (String) The connection identifier associated with the extension settings.
 - `is_enabled` (Boolean) Specifies whether or not this extension is enabled for this project.
 - `service_desk_project_name` (String) The project name associated with this extension.
+
+
+<a id="nestedatt--project_template"></a>
+### Nested Schema for `project_template`
+
+Required:
+
+- `slug` (String) The slug of the project template.
+- `version_mask` (String) The published versions the project uses: the latest `1.x`, the latest `1.2.x`, or the latest including pre-releases (`prerelease`).
+
+Read-Only:
+
+- `is_shared` (Boolean) Whether the template is still shared with the project's space.
+- `managed_channels_and_lifecycles` (Boolean) Whether the project gets its channels and lifecycles from the template.
 
 
 <a id="nestedblock--release_creation_strategy"></a>

@@ -34,7 +34,7 @@ func (p PlatformHubProjectTemplateVersionSchema) GetResourceSchema() resourceSch
 		Description: "Publishes a version of a Platform Hub project template, which projects in the spaces the template is shared with can then use. " +
 			"Publishing takes the template as it is at the head of `git_ref`, so make this resource depend on the " +
 			"`octopusdeploy_platform_hub_project_template` resources that write it (the process, parameters and variables). Octopus will not publish a template without deployment steps, or with a step that runs on a worker without a `WorkerPool` parameter. A published version cannot be changed or deleted: " +
-			"changing `git_ref`, `slug`, `version` or `release_notes` publishes a new version, and destroying this resource only removes it from Terraform state.",
+			"changing `git_ref`, `slug`, `version` or `release_notes` publishes a new version, and destroying this resource only removes it from Terraform state. Destroying the template on a server with the `retiring-templates-and-policies` feature toggle deletes the versions published from its branch.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id": util.ResourceString().
 				Computed().
