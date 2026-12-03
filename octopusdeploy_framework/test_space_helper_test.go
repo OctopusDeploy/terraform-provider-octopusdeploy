@@ -102,9 +102,11 @@ func NewTestSpace(t *testing.T) *TestSpace {
 	// A space can't be created with a stopped task queue via the create call;
 	// it needs a subsequent update (mirroring the space resource's Create).
 	createdSpace.TaskQueueStopped = true
-	if createdSpace, err = spaces.Update(octoClient, createdSpace); err != nil {
+	updatedSpace, err := spaces.Update(octoClient, createdSpace)
+	if err != nil {
 		t.Fatalf("failed to stop task queue for test space %q: %s", createdSpace.GetID(), err)
 	}
+	createdSpace = updatedSpace
 
 	t.Cleanup(func() {
 		space, err := spaces.GetByID(octoClient, createdSpace.GetID())
