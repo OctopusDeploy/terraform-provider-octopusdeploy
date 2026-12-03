@@ -104,7 +104,6 @@ func TestAccPlatformHubProcessTemplateRetiringSharedOnFeatureBranch(t *testing.T
 	allVersions := template
 	allVersions.deleteAllVersions = true
 	version := platformHubProcessTemplateVersionHCL(template, "release", "1.0.0")
-	allVersionsVersion := platformHubProcessTemplateVersionHCL(allVersions, "release", "1.0.0")
 	var slug string
 
 	resource.Test(t, resource.TestCase{
@@ -135,7 +134,8 @@ func TestAccPlatformHubProcessTemplateRetiringSharedOnFeatureBranch(t *testing.T
 				ExpectError: regexp.MustCompile(`must\s+be\s+unshared\s+before\s+being\s+deleted`),
 			},
 			{
-				// Still shared: Terraform did not unshare it. Unshare it outside Terraform.
+				// Still shared: Terraform did not unshare it. Unshare it outside Terraform. The failed destroy already
+				// removed the version resource from state (it is state only), and version 1.0.0 stays published.
 				PreConfig: func() {
 					if err := testPlatformHubProcessTemplateSharing(&slug, []string{space.ID}, false)(nil); err != nil {
 						t.Fatal(err)
@@ -144,16 +144,19 @@ func TestAccPlatformHubProcessTemplateRetiringSharedOnFeatureBranch(t *testing.T
 						t.Fatalf("unsharing the template: %s", err)
 					}
 				},
-				Config: allVersions.hcl() + allVersionsVersion,
-				Check:  resource.TestCheckResourceAttr(template.address(), "delete_all_versions", "true"),
+				Config: allVersions.hcl(),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(template.address(), "delete_all_versions", "true"),
+					testPlatformHubProcessTemplateVersionsAre(&slug, "1.0.0"),
+				),
 			},
 			{
-				Config:      allVersions.hcl() + allVersionsVersion,
+				Config:      allVersions.hcl(),
 				Destroy:     true,
 				ExpectError: regexp.MustCompile(`can\s+only\s+be\s+deleted\s+from\s+the\s+default\s+branch`),
 			},
 			{
-				Config: template.hcl() + version,
+				Config: template.hcl(),
 			},
 		},
 	})
