@@ -20,8 +20,8 @@ import (
 //   - polling_subscription_id and tentacle_certificate only exist in Terraform state.
 //   - built_in_trigger is covered by clearing automatic release creation; the server will not delete a project
 //     that uses it.
-//   - tag and the deployment freeze resources are covered with their own fixes.
-//   - git_trigger, kubernetes_monitor and project_auto_create_release are covered by their own tests.
+//   - tag is covered in resource_tag_deleted_test.go; the deployment freezes, git_trigger, kubernetes_monitor and
+//     project_auto_create_release in deleted_outside_terraform_remaining_test.go.
 
 // deletedOutsideTerraformSteps returns the steps that check an object deleted outside Terraform (in the UI or API):
 // apply config, run deleteFn, expect the next plan to create address again without an error, then apply again.
