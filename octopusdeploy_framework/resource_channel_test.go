@@ -372,6 +372,90 @@ func TestAccChannelGitResourceRules(t *testing.T) {
 	})
 }
 
+func TestAccChannelEphemeralEnvironment(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_channel." + localName
+
+	config := func(parent string, template string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_parent_environment" "one" {
+				name     = "Parent One"
+				space_id = "%[1]s"
+				automatic_deprovisioning_rule = {
+					days  = 7
+					hours = 0
+				}
+			}
+
+			resource "octopusdeploy_parent_environment" "two" {
+				name     = "Parent Two"
+				space_id = "%[1]s"
+				automatic_deprovisioning_rule = {
+					days  = 7
+					hours = 0
+				}
+			}
+
+			resource "octopusdeploy_project" "project" {
+				name             = "%[2]s"
+				lifecycle_id     = "%[3]s"
+				project_group_id = "%[4]s"
+			}
+
+			resource "octopusdeploy_channel" "%[2]s" {
+				name                                = "Ephemeral"
+				project_id                          = octopusdeploy_project.project.id
+				type                                = "EphemeralEnvironment"
+				parent_environment_id               = octopusdeploy_parent_environment.%[5]s.id
+				ephemeral_environment_name_template = "%[6]s"
+			}`, space.ID, localName, space.LifecycleID, space.ProjectGroupID, parent, template)
+	}
+	checkOnServer := func(parentResource string, template string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			channel, err := channels.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			parentID := s.RootModule().Resources[parentResource].Primary.ID
+			if channel.ParentEnvironmentID != parentID || channel.EphemeralEnvironmentNameTemplate != template {
+				return fmt.Errorf("channel on the server has parent %q and template %q, want %q and %q",
+					channel.ParentEnvironmentID, channel.EphemeralEnvironmentNameTemplate, parentID, template)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("one", "pr-#{Octopus.Release.Number}"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "type", "EphemeralEnvironment"),
+					resource.TestCheckResourceAttrPair(prefix, "parent_environment_id", "octopusdeploy_parent_environment.one", "id"),
+					resource.TestCheckResourceAttr(prefix, "ephemeral_environment_name_template", "pr-#{Octopus.Release.Number}"),
+					checkOnServer("octopusdeploy_parent_environment.one", "pr-#{Octopus.Release.Number}"),
+				),
+			},
+			{
+				Config: config("two", "review-#{Octopus.Release.Number}"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "parent_environment_id", "octopusdeploy_parent_environment.two", "id"),
+					resource.TestCheckResourceAttr(prefix, "ephemeral_environment_name_template", "review-#{Octopus.Release.Number}"),
+					checkOnServer("octopusdeploy_parent_environment.two", "review-#{Octopus.Release.Number}"),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+		},
+	})
+}
+
 func testChannelExists(resourceName string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		channelID, err := getChannelID(s, resourceName)
