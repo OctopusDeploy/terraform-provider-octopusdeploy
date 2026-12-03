@@ -40,6 +40,13 @@ func TestAccMachineProxyBasic(t *testing.T) {
 					resource.TestCheckResourceAttr(prefix, "name", data.Name+"-updated"),
 				),
 			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+				// The API never returns the password.
+				ImportStateVerifyIgnore: []string{"password"},
+			},
 		},
 	})
 }
