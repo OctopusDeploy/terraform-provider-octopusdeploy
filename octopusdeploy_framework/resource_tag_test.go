@@ -91,6 +91,68 @@ func testTagMigrationWorksAsExpected(t *testing.T, n string, tagSetMigrationName
 	}
 }
 
+// A tag whose tag set lives in another space than the provider's needs tag_set_space_id.
+func TestAccTagInTagSetFromAnotherSpace(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_tag." + localName
+
+	config := func(color string) string {
+		return fmt.Sprintf(`
+			resource "octopusdeploy_tag_set" "other_space" {
+				name     = "Other Space Tags"
+				space_id = "%s"
+			}
+
+			resource "octopusdeploy_tag" "%s" {
+				name             = "Cross Space"
+				color            = "%s"
+				tag_set_id       = octopusdeploy_tag_set.other_space.id
+				tag_set_space_id = "%s"
+			}`, space.ID, localName, color, space.ID)
+	}
+	checkOnServer := func(color string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			rs := s.RootModule().Resources[prefix]
+			tagSet, err := tagsets.GetByID(space.Client, space.ID, rs.Primary.Attributes["tag_set_id"])
+			if err != nil {
+				return err
+			}
+			for _, tag := range tagSet.Tags {
+				if tag.ID == rs.Primary.ID {
+					if tag.Color != color {
+						return fmt.Errorf("tag color on the server = %q, want %q", tag.Color, color)
+					}
+					return nil
+				}
+			}
+			return fmt.Errorf("tag %s not found in tag set %s", rs.Primary.ID, tagSet.GetID())
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("#6e6e6e"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "tag_set_space_id", space.ID),
+					checkOnServer("#6e6e6e"),
+				),
+			},
+			{
+				Config: config("#ff0000"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "tag_set_space_id", space.ID),
+					resource.TestCheckResourceAttr(prefix, "color", "#ff0000"),
+					checkOnServer("#ff0000"),
+				),
+			},
+		},
+	})
+}
+
 func testTagConfig(tagSetName, tagName, tagColor string) string {
 	var tfConfig = fmt.Sprintf(`
 		resource "octopusdeploy_tag_set" "%s" {
