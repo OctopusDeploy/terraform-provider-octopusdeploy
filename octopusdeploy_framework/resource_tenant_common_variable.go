@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
+	internalErrors "github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"strings"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
@@ -323,7 +324,9 @@ func (t *tenantCommonVariableResource) Read(ctx context.Context, req resource.Re
 
 	tenant, err := tenants.GetByID(t.Client, state.SpaceID.ValueString(), state.TenantID.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Error retrieving tenant", err.Error())
+		if err := internalErrors.ProcessApiErrorV2(ctx, resp, state, err, "tenant common variable"); err != nil {
+			resp.Diagnostics.AddError("Error retrieving tenant", err.Error())
+		}
 		return
 	}
 
@@ -341,7 +344,8 @@ func (t *tenantCommonVariableResource) Read(ctx context.Context, req resource.Re
 		t.readV1(ctx, &state, tenant, resp)
 	}
 
-	if resp.Diagnostics.HasError() {
+	// A null state means the variable was not found and was removed from state.
+	if resp.Diagnostics.HasError() || resp.State.Raw.IsNull() {
 		return
 	}
 
