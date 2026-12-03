@@ -1,0 +1,9 @@
+# Layered on scripts/testacc/docker-compose.yml by run.sh. Turns on the Platform Hub template toggles the
+# end-to-end configuration needs.
+services:
+  octopus:
+    environment:
+      OCTOPUS__FeatureToggles__ProjectTemplateLifecyclesFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__ProjectTemplatesManagedLifecyclesAndChannelsFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__RetiringTemplatesAndPoliciesFeatureToggle: "true"
+      OCTOPUS__FeatureToggles__FlexibleProjectTemplatesFeatureToggle: "true"
