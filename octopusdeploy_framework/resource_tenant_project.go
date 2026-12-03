@@ -98,7 +98,13 @@ func (t *tenantProjectResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	data.EnvironmentIDs = util.FlattenStringList(tenant.ProjectEnvironments[projectID])
+	environmentIDs, connected := tenant.ProjectEnvironments[projectID]
+	if !connected {
+		internalErrors.DeleteFromStateV2(ctx, resp, data, "tenant project")
+		return
+	}
+
+	data.EnvironmentIDs = util.FlattenStringList(environmentIDs)
 	data.SpaceID = types.StringValue(spaceID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
