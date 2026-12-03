@@ -184,7 +184,7 @@ func expandAzureServicePrincipalAccount(model schemas.AzureServicePrincipalAccou
 // it keeps the model's value.
 func flattenAzureServicePrincipalAccount(account *accounts.AzureServicePrincipalAccount, model schemas.AzureServicePrincipalAccountResourceModel) schemas.AzureServicePrincipalAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
-	model.ApplicationID = types.StringValue(account.ApplicationID.String())
+	model.ApplicationID = flattenAccountUUID(account.ApplicationID, model.ApplicationID)
 	model.AuthenticationEndpoint = types.StringValue(account.AuthenticationEndpoint)
 	model.AzureEnvironment = flattenAccountAzureEnvironment(account.AzureEnvironment, model.AzureEnvironment)
 	model.Description = types.StringValue(account.GetDescription())
@@ -192,9 +192,9 @@ func flattenAzureServicePrincipalAccount(account *accounts.AzureServicePrincipal
 	model.Name = types.StringValue(account.GetName())
 	model.ResourceManagerEndpoint = types.StringValue(account.ResourceManagerEndpoint)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
-	model.SubscriptionID = types.StringValue(account.SubscriptionID.String())
+	model.SubscriptionID = flattenAccountUUID(account.SubscriptionID, model.SubscriptionID)
 	model.TenantedDeploymentParticipation = types.StringValue(string(account.GetTenantedDeploymentMode()))
-	model.TenantID = types.StringValue(account.TenantID.String())
+	model.TenantID = flattenAccountUUID(account.TenantID, model.TenantID)
 	model.Tenants = flattenAccountStringList(account.GetTenantIDs(), model.Tenants)
 	model.TenantTags = flattenAccountStringList(account.TenantTags, model.TenantTags)
 

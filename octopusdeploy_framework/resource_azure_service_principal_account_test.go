@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
@@ -169,11 +170,11 @@ func TestAccOctopusDeployAzureServicePrincipalAccountImport(t *testing.T) {
 				Config: testAccAzureServicePrincipalAccountBasic(localName, name, description, applicationID, tenantID, subscriptionID, password, tenantedDeploymentParticipation),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"password"}, // sensitive field
-				ImportStateIdFunc: testAccAzureServicePrincipalAccountImportStateIdFunc(resourceName),
+				ImportStateIdFunc:       testAccAzureServicePrincipalAccountImportStateIdFunc(resourceName),
 			},
 		},
 	})
@@ -190,6 +191,39 @@ func testAccAzureServicePrincipalAccountBasic(localName string, name string, des
 		tenanted_deployment_participation = "%s"
 		tenants                           = []
 	}`, localName, name, description, applicationID, tenantID, subscriptionID, password, tenantedDeploymentParticipation)
+}
+
+// The validator accepts upper case UUIDs. The configured casing must be kept, not the lower case form the client
+// formats.
+func TestAccOctopusDeployAzureServicePrincipalAccountUpperCaseIDs(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_azure_service_principal." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	applicationID := strings.ToUpper(uuid.NewString())
+	config := fmt.Sprintf(`resource "octopusdeploy_azure_service_principal" "%s" {
+		name            = "%s"
+		application_id  = "%s"
+		tenant_id       = "%s"
+		subscription_id = "%s"
+		password        = "password"
+	}`, localName, name, applicationID, strings.ToUpper(uuid.NewString()), strings.ToUpper(uuid.NewString()))
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAzureServicePrincipalAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr(prefix, "application_id", applicationID),
+			},
+			{
+				Config:             config,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+		},
+	})
 }
 
 func testAccAzureServicePrincipalAccountMinimal(localName string, name string, applicationID uuid.UUID, tenantID uuid.UUID, subscriptionID uuid.UUID, password string) string {

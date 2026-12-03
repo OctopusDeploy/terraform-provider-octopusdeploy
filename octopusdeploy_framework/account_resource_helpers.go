@@ -2,8 +2,10 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
+	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -20,6 +22,20 @@ func flattenAccountOptionalString(value string, current types.String) types.Stri
 	}
 
 	return types.StringValue(value)
+}
+
+// flattenAccountUUID maps a UUID attribute. The client formats UUIDs in lower case and the configuration may use upper
+// case, so a value that only differs in casing keeps the current value.
+func flattenAccountUUID(value *uuid.UUID, current types.String) types.String {
+	text := ""
+	if value != nil {
+		text = value.String()
+	}
+	if !current.IsNull() && !current.IsUnknown() && strings.EqualFold(current.ValueString(), text) {
+		return current
+	}
+
+	return types.StringValue(text)
 }
 
 // flattenAccountAzureEnvironment maps azure_environment. The SDK never sent it to the API, so a configured value only

@@ -166,7 +166,7 @@ func expandAzureOpenIDConnectAccount(model schemas.AzureOpenIDConnectAccountReso
 func flattenAzureOpenIDConnectAccount(account *accounts.AzureOIDCAccount, model schemas.AzureOpenIDConnectAccountResourceModel) schemas.AzureOpenIDConnectAccountResourceModel {
 	model.ID = types.StringValue(account.GetID())
 	model.AccountTestSubjectKeys = flattenAccountStringList(account.AccountTestSubjectKeys, model.AccountTestSubjectKeys)
-	model.ApplicationID = types.StringValue(account.ApplicationID.String())
+	model.ApplicationID = flattenAccountUUID(account.ApplicationID, model.ApplicationID)
 	model.Audience = flattenAccountOptionalString(account.Audience, model.Audience)
 	model.AuthenticationEndpoint = types.StringValue(account.AuthenticationEndpoint)
 	model.AzureEnvironment = flattenAccountAzureEnvironment(account.AzureEnvironment, model.AzureEnvironment)
@@ -177,9 +177,9 @@ func flattenAzureOpenIDConnectAccount(account *accounts.AzureOIDCAccount, model 
 	model.Name = types.StringValue(account.GetName())
 	model.ResourceManagerEndpoint = types.StringValue(account.ResourceManagerEndpoint)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
-	model.SubscriptionID = types.StringValue(account.SubscriptionID.String())
+	model.SubscriptionID = flattenAccountUUID(account.SubscriptionID, model.SubscriptionID)
 	model.TenantedDeploymentParticipation = types.StringValue(string(account.GetTenantedDeploymentMode()))
-	model.TenantID = types.StringValue(account.TenantID.String())
+	model.TenantID = flattenAccountUUID(account.TenantID, model.TenantID)
 	model.Tenants = flattenAccountStringList(account.GetTenantIDs(), model.Tenants)
 	model.TenantTags = flattenAccountStringList(account.TenantTags, model.TenantTags)
 

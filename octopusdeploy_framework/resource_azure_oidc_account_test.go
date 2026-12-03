@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
@@ -219,6 +220,41 @@ func testAccAzureOIDCAccountImportStateIdFunc(resourceName string) resource.Impo
 }
 
 // Regression test: a custom audience was never sent on create, so the server's default replaced it.
+// The validator accepts upper case UUIDs. The configured casing must be kept, not the lower case form the client
+// formats.
+func TestAccOctopusDeployAzureOIDCAccountUpperCaseIDs(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_azure_openid_connect." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	tenantID := strings.ToUpper(uuid.NewString())
+	space := NewTestSpace(t)
+	config := providerSpaceConfig(space.ID) + fmt.Sprintf(`resource "octopusdeploy_azure_openid_connect" "%s" {
+		name            = "%s"
+		application_id  = "%s"
+		tenant_id       = "%s"
+		subscription_id = "%s"
+		space_id        = "%s"
+		audience        = "api://AzureADTokenExchange"
+	}`, localName, name, strings.ToUpper(uuid.NewString()), tenantID, strings.ToUpper(uuid.NewString()), space.ID)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAzureOIDCAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config,
+				Check:  resource.TestCheckResourceAttr(prefix, "tenant_id", tenantID),
+			},
+			{
+				Config:             config,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployAzureOIDCAccountCustomAudience(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	prefix := "octopusdeploy_azure_openid_connect." + localName
