@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
@@ -28,6 +29,53 @@ func TestAccResourceBuiltInTrigger(t *testing.T) {
 			{
 				Config: configTestAccBuiltInTrigger(localName, "Action Two", "console.two"),
 				Check:  testAssertBuiltInResourceAttributesAreSet(prefix),
+			},
+		},
+	})
+}
+
+func TestAccResourceBuiltInTriggerPackageStepID(t *testing.T) {
+	localName := acctest.RandStringFromCharSet(50, acctest.CharSetAlpha)
+	prefix := fmt.Sprintf("octopusdeploy_built_in_trigger.%s", localName)
+	config := func(actionName, packageReference, step string) string {
+		return strings.Replace(
+			configTestAccBuiltInTrigger(localName, actionName, packageReference),
+			"channel_id = octopusdeploy_channel.test.id",
+			"channel_id = octopusdeploy_channel.test.id\n\t\t  release_creation_package_step_id = octopusdeploy_process_step."+step+".action_id",
+			1)
+	}
+	checkOnServer := func(step string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			project, err := projects.GetByID(octoClient, octoClient.GetSpaceID(), s.RootModule().Resources[prefix].Primary.Attributes["project_id"])
+			if err != nil {
+				return err
+			}
+			want := s.RootModule().Resources["octopusdeploy_process_step."+step].Primary.Attributes["action_id"]
+			if project.ReleaseCreationStrategy == nil || project.ReleaseCreationStrategy.ReleaseCreationPackageStepID != want {
+				return fmt.Errorf("release creation strategy on the server = %+v, want package step %s", project.ReleaseCreationStrategy, want)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             func(s *terraform.State) error { return testBuiltInTriggerCheckDestroy(s) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		Steps: []resource.TestStep{
+			{
+				Config: config("Action One", "console.one", "step_one"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "release_creation_package_step_id", "octopusdeploy_process_step.step_one", "action_id"),
+					checkOnServer("step_one"),
+				),
+			},
+			{
+				Config: config("Action Two", "console.two", "step_two"),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttrPair(prefix, "release_creation_package_step_id", "octopusdeploy_process_step.step_two", "action_id"),
+					checkOnServer("step_two"),
+				),
 			},
 		},
 	})
