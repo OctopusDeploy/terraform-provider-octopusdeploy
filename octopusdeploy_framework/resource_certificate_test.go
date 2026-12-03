@@ -39,6 +39,13 @@ func TestAccOctopusDeployCertificateBasic(t *testing.T) {
 				),
 				Config: testCertificateBasic(localName, name, certificateData, password),
 			},
+			{
+				// Import used to leave name unset.
+				ResourceName:            prefix,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"certificate_data", "password"},
+			},
 		},
 	})
 }

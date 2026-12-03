@@ -187,6 +187,7 @@ func flattenCertificate(ctx context.Context, certificate *certificates.Certifica
 	model.EnvironmentIDs = flattenStringSet(certificate.EnvironmentIDs, model.EnvironmentIDs)
 	model.HasPrivateKey = types.BoolValue(certificate.HasPrivateKey)
 	model.IsExpired = types.BoolValue(certificate.IsExpired)
+	model.Name = types.StringValue(certificate.Name)
 	model.IssuerCommonName = types.StringValue(certificate.IssuerCommonName)
 	model.IssuerDistinguishedName = types.StringValue(certificate.IssuerDistinguishedName)
 	model.IssuerOrganization = types.StringValue(certificate.IssuerOrganization)
