@@ -165,6 +165,8 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewPlatformHubNuGetFeedResource,
 		NewPlatformHubOciRegistryFeedResource,
 		NewPlatformHubPyPiFeedResource,
+		NewPlatformHubGcsStorageFeedResource,
+		NewPlatformHubS3FeedResource,
 		NewHelmFeedResource,
 		NewArtifactoryGenericFeedResource,
 		NewGitHubRepositoryFeedResource,

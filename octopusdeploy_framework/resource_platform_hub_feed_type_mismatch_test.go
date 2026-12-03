@@ -25,6 +25,8 @@ func TestAccPlatformHubFeedImportOfAnotherTypeIsRejected(t *testing.T) {
 		"octopusdeploy_platform_hub_nuget_feed":                          `feed_uri = "https://api.nuget.org/v3/index.json"`,
 		"octopusdeploy_platform_hub_oci_registry_feed":                   `feed_uri = "oci://registry-1.docker.io"`,
 		"octopusdeploy_platform_hub_pypi_feed":                           `feed_uri = "https://pypi.org"`,
+		"octopusdeploy_platform_hub_gcs_storage_feed":                    `use_service_account_key = false`,
+		"octopusdeploy_platform_hub_s3_feed":                             `use_machine_credentials = true`,
 	}
 
 	for resourceType, attributes := range targets {
