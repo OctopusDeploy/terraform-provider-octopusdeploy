@@ -166,7 +166,7 @@ func (p PlatformHubProjectTemplateLifecycleSchema) GetResourceSchema() resourceS
 		Description: "Manages a lifecycle of a Platform Hub project template. Projects created from a template that manages channels and lifecycles get its lifecycles. " +
 			"Unlike a space lifecycle, its phases list names of template parameters with control type `Environments` rather than environment IDs. " +
 			"Octopus stores the lifecycle in the template's folder on a branch of the Platform Hub repository, and each change is a commit to that branch; changes made in Git show as drift. " +
-			"Octopus creates every such template with a lifecycle with slug `default`, which can be imported. Phase retention policies are not supported yet. " +
+			"Octopus creates every such template with a lifecycle with slug `default`, which can be imported. Octopus will not delete the lifecycle the template uses (its `lifecycle_slug`), so destroying that one only removes it from Terraform state. Phase retention policies are not supported yet. " +
 			"Needs the `" + ProjectTemplateLifecyclesFeatureToggle + "` feature toggle.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id": util.ResourceString().

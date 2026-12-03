@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"strings"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubprojecttemplates"
@@ -132,7 +133,14 @@ func (r *platformHubProjectTemplateLifecycleResource) Delete(ctx context.Context
 	gitRef := state.GitRef.ValueString()
 	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubprojecttemplates.DeleteLifecycle(r.Client, gitRef, state.TemplateSlug.ValueString(), state.Slug.ValueString(), "")
-	if err != nil && !isNotFound(err) {
+	switch {
+	case err == nil || isNotFound(err):
+	case strings.Contains(err.Error(), "cannot delete the default lifecycle"):
+		// The template refers to the lifecycle, and is destroyed after it, so leave it to go with the template.
+		resp.Diagnostics.AddWarning("Platform Hub project template lifecycle removed from Terraform state only",
+			fmt.Sprintf("Lifecycle %q is the lifecycle of project template %q, so Octopus will not delete it. It stays on %q until the template's lifecycle_slug "+
+				"changes or the template is deleted.\n\n%s", state.Slug.ValueString(), state.TemplateSlug.ValueString(), gitRef, err.Error()))
+	default:
 		resp.Diagnostics.AddError("Error deleting Platform Hub project template lifecycle", platformHubGitWriteError(gitRef, err))
 	}
 }
