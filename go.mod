@@ -154,3 +154,5 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v2 v2.3.0 // indirect
 )
+
+replace github.com/OctopusDeploy/go-octopusdeploy/v2 => /Users/isaaccalligeros/Desktop/source/go-octopusdeploy
