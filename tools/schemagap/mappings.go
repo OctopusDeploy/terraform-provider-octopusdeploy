@@ -105,6 +105,18 @@ var mappings = []mapping{
 	{Resource: "octopusdeploy_platform_hub_process_template", Models: []string{"CreateProcessTemplateCommand", "ModifyProcessTemplateCommand"}},
 	{Resource: "octopusdeploy_platform_hub_process_template_version", Models: []string{"CreateProcessTemplateVersionCommand"}},
 	{Resource: "octopusdeploy_platform_hub_process_template_share", Models: []string{"ShareProcessTemplateCommand"}},
+	// The server marks every project template route except sharing as experimental and leaves them out of the swagger
+	// document, so only the share command can be compared.
+	{Resource: "octopusdeploy_platform_hub_project_template"},
+	{Resource: "octopusdeploy_platform_hub_project_template_process"},
+	{Resource: "octopusdeploy_platform_hub_project_template_parameters"},
+	{Resource: "octopusdeploy_platform_hub_project_template_variables"},
+	{Resource: "octopusdeploy_platform_hub_project_template_sensitive_variables"},
+	{Resource: "octopusdeploy_platform_hub_project_template_version"},
+	{Resource: "octopusdeploy_platform_hub_project_template_share", Models: []string{"ShareProjectTemplateCommand"}},
+	{Resource: "octopusdeploy_platform_hub_project_template_channel"},
+	{Resource: "octopusdeploy_platform_hub_project_template_lifecycle"},
+	{Resource: "octopusdeploy_project_template_parameter_values"},
 
 	// Platform Hub feeds: the swagger document has one feed model without the type-specific properties, so the client
 	// structs say what each type holds.

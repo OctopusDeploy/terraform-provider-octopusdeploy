@@ -352,3 +352,9 @@ aliases:
   - resource: octopusdeploy_platform_hub_process_template_share
     property: ShareToAllSpaces
     attribute: share_with_all_spaces
+  - resource: octopusdeploy_platform_hub_project_template_share
+    property: IndividuallySharedSpaceIds
+    attribute: space_ids
+  - resource: octopusdeploy_platform_hub_project_template_share
+    property: ShareToAllSpaces
+    attribute: share_with_all_spaces
