@@ -1,0 +1,333 @@
+# What the provider deliberately does not support, read by tools/schemagap (the weekly provider gap report).
+#
+# Every entry needs a reason. The report lists entries that match nothing as stale, so remove them once the server
+# or the provider changes. Anything not covered here, and not supported by the provider, shows up in the report.
+
+# Server objects the provider should not manage. `api` is a create model from the server's swagger document, or one
+# type of a polymorphic object as "Model.Property=Value".
+resources:
+  # Runtime operations, not configuration.
+  - api: CreateDeploymentCommand
+    reason: Deployments are runtime operations, not configuration.
+  - api: CreateDeploymentTenantedCommandV1
+    reason: Deployments are runtime operations, not configuration.
+  - api: CreateDeploymentUntenantedCommandV1
+    reason: Deployments are runtime operations, not configuration.
+  - api: CreateDeploymentFreezeOverrideCommand
+    reason: Overrides a freeze for one deployment at deployment time.
+  - api: CreateReleaseCommand
+    reason: Releases are created per build by CI, not managed as configuration.
+  - api: CreateReleaseCommandV1
+    reason: Releases are created per build by CI, not managed as configuration.
+  - api: CreateReleaseDefectCommand
+    reason: Reports a problem with a deployed release at runtime.
+  - api: CreateRunbookRunCommand
+    reason: Runbook runs are runtime operations, not configuration.
+  - api: CreateRunbookRunCommandV1
+    reason: Runbook runs are runtime operations, not configuration.
+  - api: CreateRunbookSnapshotCommand
+    reason: Snapshots are created when a runbook is published, at runtime.
+  - api: CreateServerTaskCommand
+    reason: Server tasks are runtime operations, not configuration.
+  - api: CreateMigrationImportTaskCommand
+    reason: One-off space migration task.
+  - api: CreateMigrationPartialExportTaskCommand
+    reason: One-off space migration task.
+  - api: CreateArtifactCommand
+    reason: Artifacts are files deployments produce.
+  - api: CreateBuildInformationCommand
+    reason: Build information is pushed by CI for each build.
+  - api: CreateBranchCommandV2
+    reason: Creates a branch in a project's Git repository, an operation on the repository.
+  - api: CreatePlatformHubBranchCommand
+    reason: Creates a branch in the Platform Hub Git repository, an operation on the repository.
+  - api: CreateInvitationCommand
+    reason: One-off invitation for a person to join.
+  - api: RegisterUserCommand
+    reason: Self-service sign-up by the person themselves.
+  - api: CreateSelfSignedCertificateCommand
+    reason: Another way to create a certificate; octopusdeploy_certificate manages certificates.
+  - api: CreateSelfSignedPlatformHubCertificateCommand
+    reason: Another way to create a Platform Hub certificate.
+
+  # Types that are not created by users.
+  - api: AccountResource.AccountType=None
+    reason: Placeholder value, not an account type.
+  - api: FeedResource.FeedType=None
+    reason: Placeholder value, not a feed type.
+  - api: FeedResource.FeedType=BuiltIn
+    reason: Every space has exactly one built-in feed, created by the server.
+  - api: FeedResource.FeedType=OctopusProject
+    reason: Created by the server for each project, not by users.
+  - api: EndpointResource.CommunicationStyle=Ftp
+    reason: Legacy communication style that cannot be created.
+  - api: GitCredentialDetailsResource.Type=NotSpecified
+    reason: Placeholder value, not a credential type.
+  - api: GitCredentialDetailsResource.Type=Library
+    reason: A reference to a library Git credential from a project, covered by project persistence settings.
+
+# API properties a provider resource should not expose. `property` is the API (swagger or go-octopusdeploy JSON)
+# name. `resource` is a provider resource type, or "*" for all.
+properties:
+  # Server-managed or fixed by the resource type.
+  - resource: "*"
+    property: Slug
+    reason: Generated from the name by the server; resources where users set it expose `slug` explicitly.
+  - resource: "*"
+    property: AccountType
+    reason: Fixed by the account resource type.
+  - resource: "*"
+    property: FeedType
+    reason: Fixed by the feed resource type.
+  - resource: "*"
+    property: CommunicationStyle
+    reason: Fixed by the target or worker resource type.
+  - resource: "*"
+    property: WorkerPoolType
+    reason: Fixed by the worker pool resource type.
+  - resource: "*"
+    property: ClientVersion
+    reason: Internal version field of the feed API.
+  - resource: "*"
+    property: AccountId
+    reason: The account's own ID in the modify command.
+  - resource: "*"
+    property: MachineId
+    reason: The target's own ID in the modify command.
+  - resource: octopusdeploy_environment
+    property: EnvironmentId
+    reason: The environment's own ID in the modify command.
+  - resource: octopusdeploy_parent_environment
+    property: EnvironmentId
+    reason: The parent environment's own ID in the modify command.
+  - resource: octopusdeploy_project
+    property: ProjectId
+    reason: The project's own ID in the modify command.
+  - resource: octopusdeploy_static_worker_pool
+    property: WorkerType
+    reason: Only dynamic worker pools have a worker type.
+  - resource: octopusdeploy_machine_proxy
+    property: ProxyType
+    reason: Always HTTP; the server has no other proxy type.
+  - resource: octopusdeploy_library_variable_set
+    property: ContentType
+    reason: Always Variables; script modules are octopusdeploy_script_module.
+
+  # Containers whose contents are checked or managed elsewhere.
+  - resource: "*"
+    property: Details
+    reason: The account's type-specific fields, checked through the go-octopusdeploy account struct.
+  - resource: "*"
+    property: Endpoint
+    reason: The target's type-specific fields, checked through the go-octopusdeploy endpoint struct.
+  - resource: "*"
+    property: Action
+    reason: The provider flattens a trigger's action into attributes.
+  - resource: "*"
+    property: Filter
+    reason: The provider flattens a trigger's filter into attributes.
+  - resource: "*"
+    property: ExtensionSettings
+    reason: Exposed per extension, such as jira_extension_settings and servicenow_extension_settings.
+  - resource: octopusdeploy_project
+    property: PersistenceSettings
+    reason: Exposed as the git_*_persistence_settings blocks.
+  - resource: octopusdeploy_tag_set
+    property: Tags
+    reason: Tags are managed by octopusdeploy_tag.
+  - resource: octopusdeploy_tenant
+    property: ProjectEnvironments
+    reason: Tenant project connections are managed by octopusdeploy_tenant_project.
+  - resource: octopusdeploy_process
+    property: Steps
+    reason: Steps are managed by octopusdeploy_process_step and the other step resources.
+  - resource: octopusdeploy_process_step
+    property: Actions
+    reason: Child steps are managed by octopusdeploy_process_child_step.
+  - resource: octopusdeploy_process_templated_step
+    property: Actions
+    reason: Child steps are managed by octopusdeploy_process_templated_child_step.
+  - resource: octopusdeploy_deployment_freeze
+    property: ProjectEnvironmentScope
+    reason: Managed by octopusdeploy_deployment_freeze_project.
+  - resource: octopusdeploy_deployment_freeze
+    property: TenantProjectEnvironmentScope
+    reason: Managed by octopusdeploy_deployment_freeze_tenant.
+  - resource: octopusdeploy_platform_hub_version_control_anonymous_settings
+    property: Credentials
+    reason: Anonymous settings have no credentials.
+  - resource: octopusdeploy_platform_hub_version_control_username_password_settings
+    property: Credentials
+    reason: Exposed as the username and password attributes.
+
+  # Read-only status and bookkeeping the client structs carry.
+  - resource: "*"
+    property: HealthStatus
+    reason: Health check result, read only.
+  - resource: "*"
+    property: Status
+    reason: Health check result, read only.
+  - resource: "*"
+    property: StatusSummary
+    reason: Health check result, read only.
+  - resource: "*"
+    property: HasLatestCalamari
+    reason: Reported by the target, read only.
+  - resource: "*"
+    property: IsInProcess
+    reason: Reported by the server, read only.
+  - resource: "*"
+    property: OperatingSystem
+    reason: Reported by the target, read only.
+  - resource: "*"
+    property: ShellName
+    reason: Reported by the target, read only.
+  - resource: "*"
+    property: ShellVersion
+    reason: Reported by the target, read only.
+  - resource: "*"
+    property: TentacleVersionDetails
+    reason: Reported by the Tentacle, read only.
+  - resource: "*"
+    property: CertificateSignatureAlgorithm
+    reason: Reported by the Tentacle, read only.
+  - resource: "*"
+    property: KubernetesAgentDetails
+    reason: Reported by the Kubernetes agent, read only.
+  - resource: "*"
+    property: AvailableStepPackageVersions
+    reason: Computed by the server, read only.
+  - resource: "*"
+    property: LastSavedStepPackageVersion
+    reason: Computed by the server, read only.
+  - resource: "*"
+    property: CanBeUsedForProjectVersioning
+    reason: Computed by the server, read only.
+  - resource: "*"
+    property: CommunityActionTemplateSnapshot
+    reason: Copied from the community library by the server, read only.
+  - resource: octopusdeploy_process
+    property: LastSnapshotId
+    reason: Set when a release or snapshot is created, read only.
+  - resource: octopusdeploy_process
+    property: Version
+    reason: Optimistic concurrency version, handled by the client.
+  - resource: octopusdeploy_library_variable_set
+    property: Version
+    reason: Optimistic concurrency version, handled by the client.
+  - resource: octopusdeploy_project
+    property: ChangeDescription
+    reason: Commit message for version controlled changes, not stored configuration.
+
+  # Not applicable to the resource type.
+  - resource: octopusdeploy_aws_elastic_container_registry
+    property: Username
+    reason: ECR authenticates with access_key and secret_key or OIDC.
+  - resource: octopusdeploy_aws_elastic_container_registry
+    property: Password
+    reason: ECR authenticates with access_key and secret_key or OIDC.
+  - resource: octopusdeploy_gcs_storage_feed
+    property: Username
+    reason: GCS authenticates with a service account key or OIDC.
+  - resource: octopusdeploy_gcs_storage_feed
+    property: Password
+    reason: GCS authenticates with a service account key or OIDC.
+
+# API properties the provider exposes under a different name.
+aliases:
+  - resource: "*"
+    property: DeploymentSubjectKeys
+    attribute: execution_subject_keys
+  - resource: "*"
+    property: HealthCheckSubjectKeys
+    attribute: health_subject_keys
+  - resource: "*"
+    property: ClientId
+    attribute: application_id
+  - resource: "*"
+    property: SubscriptionNumber
+    attribute: subscription_id
+  - resource: "*"
+    property: ActiveDirectoryEndpointBaseUri
+    attribute: authentication_endpoint
+  - resource: "*"
+    property: ResourceManagementEndpointBaseUri
+    attribute: resource_manager_endpoint
+  - resource: "*"
+    property: ResourceManagementEndpointBaseUri
+    attribute: resource_management_endpoint
+  - resource: octopusdeploy_azure_subscription_account
+    property: CertificateBytes
+    attribute: certificate
+  - resource: octopusdeploy_azure_subscription_account
+    property: ServiceManagementEndpointBaseUri
+    attribute: management_endpoint
+  - resource: octopusdeploy_azure_subscription_account
+    property: ServiceManagementEndpointSuffix
+    attribute: storage_endpoint_suffix
+  - resource: octopusdeploy_nuget_feed
+    property: EnhancedMode
+    attribute: is_enhanced_mode
+  - resource: octopusdeploy_ssh_connection_worker
+    property: Thumbprint
+    attribute: fingerprint
+  - resource: octopusdeploy_ssh_connection_worker
+    property: Uri
+    attribute: host
+  - resource: octopusdeploy_ssh_connection_worker
+    property: DotNetCorePlatform
+    attribute: dotnet_platform
+  - resource: octopusdeploy_azure_service_fabric_cluster_deployment_target
+    property: ClientCertVariable
+    attribute: client_certificate_variable
+  - resource: octopusdeploy_azure_service_fabric_cluster_deployment_target
+    property: ServerCertThumbprint
+    attribute: server_certificate_thumbprint
+  - resource: octopusdeploy_offline_package_drop_deployment_target
+    property: OctopusWorkingDirectory
+    attribute: working_directory
+  - resource: octopusdeploy_library_variable_set
+    property: Templates
+    attribute: template
+  - resource: octopusdeploy_project
+    property: Templates
+    attribute: template
+  - resource: octopusdeploy_lifecycle
+    property: Phases
+    attribute: phase
+  - resource: octopusdeploy_lifecycle
+    property: ReleaseRetentionPolicy
+    attribute: release_retention_with_strategy
+  - resource: octopusdeploy_lifecycle
+    property: TentacleRetentionPolicy
+    attribute: tentacle_retention_with_strategy
+  - resource: octopusdeploy_project
+    property: ProjectConnectivityPolicy
+    attribute: connectivity_policy
+  - resource: octopusdeploy_project
+    property: TenantedDeploymentMode
+    attribute: tenanted_deployment_participation
+  - resource: octopusdeploy_project
+    property: Clone
+    attribute: cloned_from_project_id
+  - resource: octopusdeploy_tenant
+    property: Clone
+    attribute: cloned_from_tenant_id
+  - resource: octopusdeploy_runbook
+    property: RunRetentionPolicy
+    attribute: retention_policy_with_strategy
+  - resource: octopusdeploy_space
+    property: TaskQueueStopped
+    attribute: is_task_queue_stopped
+  - resource: octopusdeploy_team
+    property: ExternalSecurityGroups
+    attribute: external_security_group
+  - resource: octopusdeploy_team
+    property: MemberUserIds
+    attribute: users
+  - resource: octopusdeploy_user
+    property: Identities
+    attribute: identity
+  - resource: "*"
+    property: ActionType
+    attribute: type

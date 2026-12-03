@@ -60,3 +60,7 @@ results.xml
 
 # This is a temp file holding the PR template.
 pr.md
+
+# Provider gap report output (make schema-gaps)
+schema-gaps.md
+schema-gaps.json

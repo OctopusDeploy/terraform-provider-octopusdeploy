@@ -80,3 +80,8 @@ testacc-up:
 .PHONY: testacc-down
 testacc-down:
 	$(TESTACC_COMPOSE) down -v
+# Provider gap report against the local Octopus started by `make testacc-up` (see tools/schemagap/README.md).
+.PHONY: schema-gaps
+schema-gaps:
+	OCTOPUS_APIKEY=API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345 \
+		go run ./tools/schemagap -swagger http://localhost:$(OCTOTESTPORT)/api/swagger.json

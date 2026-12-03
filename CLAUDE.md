@@ -51,6 +51,7 @@ Resource pattern:
 2. Create schema in `schemas/<name>.go`
 3. Add to `framework_provider.go` Resources() list
 4. Create acceptance test: `resource_<name>_test.go`
+5. Add an entry to `tools/schemagap/mappings.go` so the weekly provider gap report checks it
 
 Use nested attributes instead of blocks (blocks are only for SDK migration compatibility).
 
