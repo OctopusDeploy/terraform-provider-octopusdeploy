@@ -76,7 +76,7 @@ Optional:
 - `aad_user_credential_username` (String)
 - `account_id` (String)
 - `applications_directory` (String)
-- `authentication` (Block Set) (see [below for nested schema](#nestedblock--endpoint--authentication))
+- `authentication` (Block Set, Max: 1) (see [below for nested schema](#nestedblock--endpoint--authentication))
 - `certificate_signature_algorithm` (String)
 - `certificate_store_location` (String)
 - `certificate_store_name` (String)

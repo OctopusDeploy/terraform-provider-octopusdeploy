@@ -105,8 +105,8 @@ resource "octopusdeploy_variable" "prompted_variable" {
 - `is_sensitive` (Boolean) Indicates whether or not this resource is considered sensitive and should be kept secret.
 - `owner_id` (String)
 - `project_id` (String, Deprecated)
-- `prompt` (Block List) (see [below for nested schema](#nestedblock--prompt))
-- `scope` (Block List) (see [below for nested schema](#nestedblock--scope))
+- `prompt` (Block List, Max: 1) (see [below for nested schema](#nestedblock--prompt))
+- `scope` (Block List, Max: 1) (see [below for nested schema](#nestedblock--scope))
 - `sensitive_value` (String, Sensitive)
 - `space_id` (String) The space ID associated with this variable.
 - `value` (String)
@@ -121,7 +121,7 @@ resource "octopusdeploy_variable" "prompted_variable" {
 Optional:
 
 - `description` (String) The description of this variable prompt option.
-- `display_settings` (Block List) (see [below for nested schema](#nestedblock--prompt--display_settings))
+- `display_settings` (Block List, Max: 1) (see [below for nested schema](#nestedblock--prompt--display_settings))
 - `is_required` (Boolean)
 - `label` (String)
 

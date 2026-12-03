@@ -71,11 +71,11 @@ resource "octopusdeploy_lifecycle" "example" {
 
 - `description` (String) The description of this lifecycle.
 - `phase` (Block List) Defines a phase in the lifecycle. (see [below for nested schema](#nestedblock--phase))
-- `release_retention_with_strategy` (Block List) Defines the retention policy for releases or tentacles.
+- `release_retention_with_strategy` (Block List, Max: 1) Defines the retention policy for releases or tentacles.
 	- When this block is not included, the space-wide "Default" retention policy is used. 
  	- Compatible with 2025.3 and later (see [below for nested schema](#nestedblock--release_retention_with_strategy))
 - `space_id` (String) The space ID associated with this resource.
-- `tentacle_retention_with_strategy` (Block List) Defines the retention policy for releases or tentacles.
+- `tentacle_retention_with_strategy` (Block List, Max: 1) Defines the retention policy for releases or tentacles.
 	- When this block is not included, the space-wide "Default" retention policy is used. 
  	- Compatible with 2025.3 and later (see [below for nested schema](#nestedblock--tentacle_retention_with_strategy))
 
@@ -98,10 +98,10 @@ Optional:
 - `is_priority_phase` (Boolean) Deployments will be prioritized in this phase
 - `minimum_environments_before_promotion` (Number) The number of units required before a release can enter the next phase. If 0, all environments are required.
 - `optional_deployment_targets` (List of String) Environment IDs in this phase that a release can be deployed to, but is not automatically deployed to
-- `release_retention_with_strategy` (Block List) Defines the retention policy for releases or tentacles.
+- `release_retention_with_strategy` (Block List, Max: 1) Defines the retention policy for releases or tentacles.
 	- When this block is not included, the phase inherits the retention from the lifecycle 
  	- Compatible with 2025.3 and later (see [below for nested schema](#nestedblock--phase--release_retention_with_strategy))
-- `tentacle_retention_with_strategy` (Block List) Defines the retention policy for releases or tentacles.
+- `tentacle_retention_with_strategy` (Block List, Max: 1) Defines the retention policy for releases or tentacles.
 	- When this block is not included, the phase inherits the retention from the lifecycle 
  	- Compatible with 2025.3 and later (see [below for nested schema](#nestedblock--phase--tentacle_retention_with_strategy))
 

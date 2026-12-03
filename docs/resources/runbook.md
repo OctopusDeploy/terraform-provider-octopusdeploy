@@ -21,15 +21,15 @@ This resource manages runbooks in Octopus Deploy.
 
 ### Optional
 
-- `connectivity_policy` (Block List) (see [below for nested schema](#nestedblock--connectivity_policy))
+- `connectivity_policy` (Block List, Max: 1) (see [below for nested schema](#nestedblock--connectivity_policy))
 - `default_guided_failure_mode` (String) Sets the runbook guided failure mode.
 - `description` (String) The description of this runbook.
 - `environment_scope` (String) Determines how the runbook is scoped to environments.
 - `environments` (List of String) When environment_scope is set to "Specified", this is the list of environments the runbook can be run against.
 - `force_package_download` (Boolean) Whether to force packages to be re-downloaded or not.
 - `multi_tenancy_mode` (String) The tenanted deployment mode of the runbook. Valid modes are `Untenanted`, `TenantedOrUntenanted`, `Tenanted`
-- `retention_policy` (Block List, Deprecated) Sets the runbook retention policy. (see [below for nested schema](#nestedblock--retention_policy))
-- `retention_policy_with_strategy` (Block List) Sets the runbook retention policy with strategy. (see [below for nested schema](#nestedblock--retention_policy_with_strategy))
+- `retention_policy` (Block List, Max: 1, Deprecated) Sets the runbook retention policy. (see [below for nested schema](#nestedblock--retention_policy))
+- `retention_policy_with_strategy` (Block List, Max: 1) Sets the runbook retention policy with strategy. (see [below for nested schema](#nestedblock--retention_policy_with_strategy))
 - `runbook_tags` (Set of String) A list of tags associated with this runbook. Valid tags must be defined in a tag set with the 'Runbook' scope enabled.
 - `space_id` (String) The space ID associated with this runbook.
 
