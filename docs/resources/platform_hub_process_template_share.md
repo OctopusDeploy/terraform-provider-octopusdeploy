@@ -3,12 +3,12 @@
 page_title: "octopusdeploy_platform_hub_process_template_share Resource - terraform-provider-octopusdeploy"
 subcategory: ""
 description: |-
-  Shares a Platform Hub process template with spaces, so projects in those spaces can use its published versions. Octopus keeps one sharing setting per template slug, whichever branch the template is on, so use one of these resources per template. Destroying it unshares the template. Octopus cannot unshare a template whose file has been deleted from git_ref, so destroy this resource before deleting the template (Terraform does this when the resource refers to the template's slug).
+  Shares a Platform Hub process template with spaces, so projects in those spaces can use its published versions. Octopus keeps one sharing setting per template slug, whichever branch the template is on, so use one of these resources per template. Destroying it unshares the template, on every branch. Destroy this resource before deleting the template (Terraform does this when the resource refers to the template's slug): with the retiring-templates-and-policies feature toggle on, Octopus refuses to delete a shared template, and without it Octopus cannot unshare a template whose file has been deleted from git_ref.
 ---
 
 # octopusdeploy_platform_hub_process_template_share (Resource)
 
-Shares a Platform Hub process template with spaces, so projects in those spaces can use its published versions. Octopus keeps one sharing setting per template slug, whichever branch the template is on, so use one of these resources per template. Destroying it unshares the template. Octopus cannot unshare a template whose file has been deleted from `git_ref`, so destroy this resource before deleting the template (Terraform does this when the resource refers to the template's `slug`).
+Shares a Platform Hub process template with spaces, so projects in those spaces can use its published versions. Octopus keeps one sharing setting per template slug, whichever branch the template is on, so use one of these resources per template. Destroying it unshares the template, on every branch. Destroy this resource before deleting the template (Terraform does this when the resource refers to the template's `slug`): with the `retiring-templates-and-policies` feature toggle on, Octopus refuses to delete a shared template, and without it Octopus cannot unshare a template whose file has been deleted from `git_ref`.
 
 ## Example Usage
 
