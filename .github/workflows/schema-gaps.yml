@@ -1,0 +1,67 @@
+# Weekly report of what the newest Octopus Server supports that the provider does not: resources it cannot manage
+# and properties its resources do not expose. See tools/schemagap/README.md. The report is uploaded as an artifact
+# and summarised on the run page; nothing is posted anywhere else.
+
+name: Provider gap report
+'on':
+  schedule:
+    # Sundays 18:00 UTC, so the report is ready on Monday morning in Australia.
+    - cron: '0 18 * * 0'
+  workflow_dispatch:
+    inputs:
+      server_version:
+        description: Octopus Server image tag to compare with
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Compare with Octopus Server
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OCTOTESTVERSION: ${{ inputs.server_version || 'latest' }}
+      OCTOTESTIMAGEURL: docker.packages.octopushq.com/octopusdeploy/octopusdeploy
+      OCTOPUS_URL: http://localhost:18080
+      OCTOPUS_APIKEY: API-ABCDEFGHIJKLMNOPQURTUVWXYZ12345
+
+    steps:
+      - uses: actions/checkout@v4
+      # Started first so it boots while the tool builds.
+      - name: Start Octopus Server in the background
+        run: |
+          export OCTOTESTMASTERKEY="$(openssl rand -base64 32)"
+          nohup docker compose -f scripts/testacc/docker-compose.yml up -d > "$RUNNER_TEMP/octopus-compose.log" 2>&1 &
+        env:
+          LICENSE: ${{ secrets.OCTOPUS_SERVER_BASE64_LICENSE }}
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build the report tool
+        run: go build -o "$RUNNER_TEMP/schemagap" ./tools/schemagap
+      - name: Wait for Octopus Server
+        run: scripts/testacc/wait-for-octopus.sh
+      - name: Fetch the server's API description
+        run: |
+          curl -sf -H "X-Octopus-ApiKey: $OCTOPUS_APIKEY" "$OCTOPUS_URL/api/swagger.json" -o swagger.json
+      - name: Compare the provider with the server
+        run: |
+          "$RUNNER_TEMP/schemagap" -swagger swagger.json -markdown schema-gaps.md -json schema-gaps.json \
+            -summary "$GITHUB_STEP_SUMMARY" -commit "${GITHUB_SHA::8}"
+      - name: Upload the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: provider-gap-report
+          path: |
+            schema-gaps.md
+            schema-gaps.json
+            swagger.json
+          retention-days: 90
+      - name: Octopus Server logs
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/octopus-compose.log"
+          docker compose -f scripts/testacc/docker-compose.yml logs --tail 500 octopus
