@@ -319,12 +319,7 @@ func (r *projectResource) applyDeploymentSettings(project *projects.Project, new
 		return diags
 	}
 
-	newState.ConnectivityPolicy = known.ConnectivityPolicy
-	newState.DefaultGuidedFailureMode = known.DefaultGuidedFailureMode
-	newState.DefaultToSkipIfAlreadyInstalled = known.DefaultToSkipIfAlreadyInstalled
-	newState.DeploymentChangesTemplate = known.DeploymentChangesTemplate
-	newState.ReleaseNotesTemplate = known.ReleaseNotesTemplate
-	newState.VersioningStrategy = known.VersioningStrategy
+	keepKnownDeploymentSettings(newState, known)
 
 	var warnings diag.Diagnostics
 	for _, d := range diags.Errors() {
@@ -334,6 +329,29 @@ func (r *projectResource) applyDeploymentSettings(project *projects.Project, new
 		)
 	}
 	return warnings
+}
+
+// keepKnownDeploymentSettings copies the deployment settings in known onto newState. On create, known is the plan,
+// where unset values are still unknown; those keep the values the API returned.
+func keepKnownDeploymentSettings(newState *projectResourceModel, known *projectResourceModel) {
+	if !known.ConnectivityPolicy.IsUnknown() {
+		newState.ConnectivityPolicy = known.ConnectivityPolicy
+	}
+	if !known.DefaultGuidedFailureMode.IsUnknown() {
+		newState.DefaultGuidedFailureMode = known.DefaultGuidedFailureMode
+	}
+	if !known.DefaultToSkipIfAlreadyInstalled.IsUnknown() {
+		newState.DefaultToSkipIfAlreadyInstalled = known.DefaultToSkipIfAlreadyInstalled
+	}
+	if !known.DeploymentChangesTemplate.IsUnknown() {
+		newState.DeploymentChangesTemplate = known.DeploymentChangesTemplate
+	}
+	if !known.ReleaseNotesTemplate.IsUnknown() {
+		newState.ReleaseNotesTemplate = known.ReleaseNotesTemplate
+	}
+	if !known.VersioningStrategy.IsUnknown() {
+		newState.VersioningStrategy = known.VersioningStrategy
+	}
 }
 
 func (r *projectResource) updateStateWithDeploymentSettings(project *projects.Project, newState *projectResourceModel, originalState *projectResourceModel) diag.Diagnostics {
