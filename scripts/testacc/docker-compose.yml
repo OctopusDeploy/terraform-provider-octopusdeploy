@@ -44,3 +44,23 @@ services:
       OCTOPUS__FeatureToggles__OidcClaimConditionsFeatureToggle: "true"
       OCTOPUS__FeatureToggles__RateLimitingV2FeatureToggle: "true"
       OCTOPUS__FeatureToggles__WebhookTriggersFeatureToggle: "true"
+
+  # Git server for tests that need a real repository (Platform Hub version control, config-as-code projects).
+  # Octopus reaches it at http://gitea:3000, tests on the host at http://localhost:${GITEATESTPORT:-13000}.
+  # setup-gitea.sh creates the admin user and the repositories.
+  gitea:
+    image: gitea/gitea:1.22.6
+    ports:
+      - "${GITEATESTPORT:-13000}:3000"
+    environment:
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: "sqlite3"
+      GITEA__server__ROOT_URL: "http://gitea:3000/"
+      GITEA__server__DISABLE_SSH: "true"
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__DEFAULT_BRANCH: "main"
+      GITEA__log__LEVEL: "Warn"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3000/api/healthz"]
+      interval: 5s
+      retries: 30

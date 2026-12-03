@@ -77,6 +77,7 @@ testacc-up:
 	@test -n "$$LICENSE" || { echo "Set LICENSE to a base64 encoded Octopus license" >&2; exit 1; }
 	OCTOTESTPORT=$(OCTOTESTPORT) OCTOTESTMASTERKEY=$$(openssl rand -base64 32) $(TESTACC_COMPOSE) up -d
 	OCTOTESTPORT=$(OCTOTESTPORT) scripts/testacc/wait-for-octopus.sh
+	scripts/testacc/setup-gitea.sh
 
 .PHONY: testacc-down
 testacc-down:
