@@ -92,14 +92,6 @@ jobs:
           index: ${{ matrix.index }}
           total: ${{ matrix.parallel }}
           junit-summary: ./junit-test-summary.xml
-      - name: Save Go build cache
-        if: matrix.index == 0 && github.ref == 'refs/heads/main' && steps.go_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-integration-tests-${{ runner.os }}-${{ hashFiles('go.sum') }}
       - name: Install Dependencies
         run: go get ./...
         shell: bash
@@ -131,6 +123,15 @@ jobs:
           OCTOTESTSKIPINIT: true
           GOMAXPROCS: 3
           OCTOTESTRETRYCOUNT: 0
+      # After the tests so the cache holds the compiled test binaries. Saved even when tests fail.
+      - name: Save Go build cache
+        if: always() && matrix.index == 0 && github.ref == 'refs/heads/main' && steps.go_cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-integration-tests-${{ runner.os }}-${{ hashFiles('go.sum') }}
       - name: Octopus Server logs
         if: failure()
         run: |
