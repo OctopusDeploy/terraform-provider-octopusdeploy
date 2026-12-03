@@ -697,6 +697,12 @@ func mapTemplatedActionPropertiesToState(ctx context.Context, template *actionte
 			}
 		}
 
+		// Keep the configured casing of boolean-like values, as the process step resource does.
+		if current, exists := stateExecutionProperties[key]; exists && !current.IsNull() &&
+			strings.EqualFold(property.Value, current.ValueString()) && isBooleanLikeString(property.Value) {
+			value = current
+		}
+
 		executionPropertyValues[key] = value
 	}
 
