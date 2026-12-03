@@ -1,0 +1,68 @@
+package schemas
+
+import (
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+)
+
+const PlatformHubProjectTemplateShareResourceName = "platform_hub_project_template_share"
+
+type PlatformHubProjectTemplateShareSchema struct{}
+
+var _ EntitySchema = PlatformHubProjectTemplateShareSchema{}
+
+type PlatformHubProjectTemplateShareModel struct {
+	GitRef             types.String `tfsdk:"git_ref"`
+	Slug               types.String `tfsdk:"slug"`
+	SpaceIDs           types.Set    `tfsdk:"space_ids"`
+	ShareWithAllSpaces types.Bool   `tfsdk:"share_with_all_spaces"`
+
+	ResourceModel
+}
+
+func (p PlatformHubProjectTemplateShareSchema) GetResourceSchema() resourceSchema.Schema {
+	return resourceSchema.Schema{
+		Description: "Shares a Platform Hub project template with spaces, so projects in those spaces can be created from its published versions. " +
+			"Octopus keeps one sharing setting per template slug, whichever branch the template is on, so use one of these resources per template. " +
+			"Destroying it unshares the template. Octopus cannot unshare a template whose files have been deleted from `git_ref`, and will not delete a shared template, so destroy this " +
+			"resource before deleting the template (Terraform does this when the resource refers to the template's `slug`).",
+		Attributes: map[string]resourceSchema.Attribute{
+			"id": util.ResourceString().
+				Computed().
+				PlanModifiers(stringplanmodifier.UseStateForUnknown()).
+				Description("The ID of this resource, the template slug.").
+				Build(),
+			"git_ref": util.ResourceString().
+				Required().
+				Validators(stringvalidator.LengthAtLeast(1)).
+				Description("A branch or tag of the Platform Hub repository that has the template. Octopus only checks that the template exists there; sharing applies to every version of the template.").
+				Build(),
+			"slug": util.ResourceString().
+				Required().
+				Validators(stringvalidator.LengthAtLeast(1)).
+				PlanModifiers(stringplanmodifier.RequiresReplace()).
+				Description("The slug of the project template to share.").
+				Build(),
+			"space_ids": util.ResourceSet(types.StringType).
+				Optional().
+				Computed().
+				DefaultEmpty().
+				Description("The IDs of the spaces to share the template with. Leave it empty when `share_with_all_spaces` is set.").
+				Build(),
+			"share_with_all_spaces": util.ResourceBool().
+				Optional().
+				Computed().
+				Default(false).
+				Description("Whether to share the template with every space, including spaces created later.").
+				Build(),
+		},
+	}
+}
+
+func (p PlatformHubProjectTemplateShareSchema) GetDatasourceSchema() datasourceSchema.Schema {
+	return datasourceSchema.Schema{}
+}

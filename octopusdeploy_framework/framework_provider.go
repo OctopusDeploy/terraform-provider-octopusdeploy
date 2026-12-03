@@ -164,6 +164,8 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewPlatformHubProjectTemplateParametersResource,
 		NewPlatformHubProjectTemplateVariablesResource,
 		NewPlatformHubProjectTemplateSensitiveVariablesResource,
+		NewPlatformHubProjectTemplateVersionResource,
+		NewPlatformHubProjectTemplateShareResource,
 		NewPlatformHubAwsElasticContainerRegistryFeedResource,
 		NewPlatformHubAzureContainerRegistryFeedResource,
 		NewPlatformHubDockerContainerRegistryFeedResource,
