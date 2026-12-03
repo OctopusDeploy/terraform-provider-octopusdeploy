@@ -313,6 +313,11 @@ func TestAccDeletedOutsideTerraformProcessTemplatedChildStep(t *testing.T) {
 	testDeletedOutsideTerraform(t, deletedOutsideProcessTemplatedStepConfig(space), "octopusdeploy_process_templated_child_step.test", removeFromProcess(space.ID, "octopusdeploy_process.test", "octopusdeploy_process_templated_child_step.test"))
 }
 
+func TestAccDeletedOutsideTerraformProcessTemplatedChildStepParentStepDeleted(t *testing.T) {
+	space := NewTestSpace(t)
+	testDeletedOutsideTerraform(t, deletedOutsideProcessTemplatedStepConfig(space), "octopusdeploy_process_templated_child_step.test", removeFromProcess(space.ID, "octopusdeploy_process.test", "octopusdeploy_process_step.one"))
+}
+
 func TestAccDeletedOutsideTerraformProcessTemplatedStepProjectDeleted(t *testing.T) {
 	space := NewTestSpace(t)
 	testDeletedOutsideTerraform(t, deletedOutsideProcessTemplatedStepConfig(space), "octopusdeploy_process_templated_step.test", deleteFromSpace(space.ID, "octopusdeploy_project.test", "projects"))
