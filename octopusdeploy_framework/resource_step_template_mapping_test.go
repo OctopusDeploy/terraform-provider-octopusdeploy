@@ -137,7 +137,7 @@ func TestMapStepTemplateParametersToStateSingleLineText(t *testing.T) {
 		Name:                      types.StringValue("Basic Template"),
 		Description:               types.StringValue(""),
 		ActionType:                types.StringValue("Octopus.Script"),
-		StepPackageId:             types.StringNull(), // not set during mapping
+		StepPackageId:             types.StringValue("Octopus.Script"), // the action type, as state had none
 		CommunityActionTemplateId: types.StringValue(""),
 		Version:                   types.Int32Value(0),
 		Packages:                  types.ListValueMust(schemas.StepTemplatePackageObjectType(), []attr.Value{}),
@@ -299,7 +299,7 @@ func TestMapStepTemplateParametersToStateSensitive(t *testing.T) {
 		Name:                      types.StringValue("Basic Template"),
 		Description:               types.StringValue(""),
 		ActionType:                types.StringValue("Octopus.Script"),
-		StepPackageId:             types.StringNull(), // not set during mapping
+		StepPackageId:             types.StringValue("Octopus.Script"), // the action type, as state had none
 		CommunityActionTemplateId: types.StringValue(""),
 		Version:                   types.Int32Value(0),
 		Packages:                  types.ListValueMust(schemas.StepTemplatePackageObjectType(), []attr.Value{}),
@@ -402,6 +402,43 @@ func TestMapStepTemplatePackagesToStateIncludesVersion(t *testing.T) {
 	assert.False(t, diags.HasError(), "Expected no errors converting packages from state")
 	assert.Equal(t, 1, len(packageElements))
 	assert.Equal(t, "1.2.3", packageElements[0].Version.ValueString(), "Pinned package version returned by the API must be reflected in state")
+}
+
+// The server treats a package without SelectionMode as immediate, and step_package_id is never returned, so a
+// template read into empty state (import) gets those values. Configured values are kept.
+func TestMapStepTemplateToStateFillsImportGaps(t *testing.T) {
+	ctx := context.Background()
+
+	pkgRef := packages.PackageReference{
+		AcquisitionLocation: "Server",
+		Name:                "mypackage",
+		FeedID:              "feeds-builtin",
+		PackageID:           "force",
+		Properties:          map[string]string{"Extract": "True", "Purpose": "", "PackageParameterName": ""},
+	}
+	template := &actiontemplates.ActionTemplate{
+		SpaceID:    "Spaces-1",
+		ActionType: "Octopus.Script",
+		Name:       "Basic Template",
+		Packages:   []packages.PackageReference{pkgRef},
+		Properties: map[string]core.PropertyValue{},
+	}
+	template.SetID("StepTemplates-22")
+
+	state := schemas.StepTemplateTypeResourceModel{}
+	diags := mapStepTemplateToResourceModel(ctx, &state, template)
+	assert.False(t, diags.HasError(), "Expected no errors in diagnostics")
+	assert.Equal(t, types.StringValue("Octopus.Script"), state.StepPackageId)
+
+	packageElements := make([]schemas.StepTemplatePackageType, 0, len(state.Packages.Elements()))
+	assert.False(t, state.Packages.ElementsAs(ctx, &packageElements, false).HasError())
+	assert.Equal(t, types.StringValue("immediate"), packageElements[0].Properties.Attributes()["selection_mode"])
+	_, mutated := template.Packages[0].Properties["SelectionMode"]
+	assert.False(t, mutated, "the API object must not be changed")
+
+	configured := schemas.StepTemplateTypeResourceModel{StepPackageId: types.StringValue("Custom.Package")}
+	assert.False(t, mapStepTemplateToResourceModel(ctx, &configured, template).HasError())
+	assert.Equal(t, types.StringValue("Custom.Package"), configured.StepPackageId)
 }
 
 func TestStepTemplateParametersValidationWhenNonSensitiveDefaultValueSetForSensitiveControlType(t *testing.T) {

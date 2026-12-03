@@ -3,6 +3,9 @@ package octopusdeploy_framework
 import (
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/actiontemplates"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/feeds"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/packages"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -118,6 +121,11 @@ func TestAccOctopusStepTemplateBasic(t *testing.T) {
 					resource.TestCheckResourceAttr(prefix, "name", data.name+"-updated"),
 					resource.TestCheckResourceAttr(prefix, "packages.0.version", data.packages[0].version),
 				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})
@@ -303,8 +311,6 @@ func TestAccOctopusStepTemplateGitDependencies(t *testing.T) {
 				ResourceName:      prefix,
 				ImportState:       true,
 				ImportStateVerify: true,
-				// step_package_id is never sent to or read from the API.
-				ImportStateVerifyIgnore: []string{"step_package_id"},
 			},
 			{
 				Config: config("[]"),
@@ -312,6 +318,111 @@ func TestAccOctopusStepTemplateGitDependencies(t *testing.T) {
 					resource.TestCheckResourceAttr(prefix, "git_dependencies.#", "0"),
 					checkOnServer("", "", 0),
 				),
+			},
+		},
+	})
+}
+
+// A step template made outside Terraform, here with a package that has no SelectionMode as the server allows,
+// must import into a state that its matching config plans no change against.
+func TestAccOctopusStepTemplateImportCreatedOutsideTerraform(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_step_template." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	builtInFeeds, err := feeds.Get(space.Client, space.ID, feeds.FeedsQuery{FeedType: "BuiltIn", Take: 1})
+	if err != nil || len(builtInFeeds.Items) == 0 {
+		t.Fatalf("find the built-in feed: %v", err)
+	}
+	feedID := builtInFeeds.Items[0].GetID()
+
+	template := actiontemplates.NewActionTemplate(name, "Octopus.Script")
+	template.SpaceID = space.ID
+	template.Properties = map[string]core.PropertyValue{
+		"Octopus.Action.Script.ScriptSource": core.NewPropertyValue("Inline", false),
+		"Octopus.Action.Script.Syntax":       core.NewPropertyValue("Bash", false),
+		"Octopus.Action.Script.ScriptBody":   core.NewPropertyValue("echo hello", false),
+	}
+	template.Packages = []packages.PackageReference{{
+		Name:                "pkg",
+		PackageID:           "force",
+		FeedID:              feedID,
+		AcquisitionLocation: "Server",
+		Properties:          map[string]string{"Extract": "True", "Purpose": "", "PackageParameterName": ""},
+	}}
+	template.Parameters = []actiontemplates.ActionTemplateParameter{{
+		Name:            "Greeting",
+		Label:           "Greeting",
+		HelpText:        "",
+		DisplaySettings: map[string]string{"Octopus.ControlType": "SingleLineText"},
+	}}
+	template.Parameters[0].ID = "8a2bb5f5-3a0d-4c3f-9a7e-6d2b3f4e5a61"
+	defaultValue := core.NewPropertyValue("hi", false)
+	template.Parameters[0].DefaultValue = &defaultValue
+
+	var templateID string
+	config := space.ProviderConfig() + fmt.Sprintf(`
+		resource "octopusdeploy_step_template" "%s" {
+			name            = "%s"
+			action_type     = "Octopus.Script"
+			step_package_id = "Octopus.Script"
+			packages = [{
+				name                 = "pkg"
+				package_id           = "force"
+				feed_id              = "%s"
+				acquisition_location = "Server"
+				properties = {
+					extract                = "True"
+					purpose                = ""
+					package_parameter_name = ""
+					selection_mode         = "immediate"
+				}
+			}]
+			parameters = [{
+				id               = "8a2bb5f5-3a0d-4c3f-9a7e-6d2b3f4e5a61"
+				name             = "Greeting"
+				label            = "Greeting"
+				default_value    = "hi"
+				display_settings = { "Octopus.ControlType" = "SingleLineText" }
+			}]
+			properties = {
+				"Octopus.Action.Script.ScriptSource" = "Inline"
+				"Octopus.Action.Script.Syntax"       = "Bash"
+				"Octopus.Action.Script.ScriptBody"   = "echo hello"
+			}
+		}`, localName, name, feedID)
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				PreConfig: func() {
+					created, err := actiontemplates.Add(space.Client, template)
+					if err != nil {
+						t.Fatalf("create step template through the API: %s", err)
+					}
+					templateID = created.GetID()
+				},
+				Config:             config,
+				ResourceName:       prefix,
+				ImportState:        true,
+				ImportStatePersist: true,
+				ImportStateIdFunc:  func(*terraform.State) (string, error) { return templateID, nil },
+				ImportStateCheck: func(states []*terraform.InstanceState) error {
+					attrs := states[0].Attributes
+					if got := attrs["step_package_id"]; got != "Octopus.Script" {
+						return fmt.Errorf("step_package_id = %q, want Octopus.Script", got)
+					}
+					if got := attrs["packages.0.properties.selection_mode"]; got != "immediate" {
+						return fmt.Errorf("packages.0.properties.selection_mode = %q, want immediate", got)
+					}
+					return nil
+				},
+			},
+			{
+				Config:   config,
+				PlanOnly: true,
 			},
 		},
 	})

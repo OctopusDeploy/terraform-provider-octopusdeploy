@@ -160,6 +160,11 @@ func mapStepTemplateToResourceModel(ctx context.Context, data *schemas.StepTempl
 	data.Description = types.StringValue(at.Description)
 	data.CommunityActionTemplateId = types.StringValue(at.CommunityActionTemplateID)
 	data.ActionType = types.StringValue(at.ActionType)
+	// step_package_id is never sent to the server, so a configured value is kept. When state has none, as on
+	// import, use the action type like the data source and the server do for ordinary templates.
+	if data.StepPackageId.IsNull() || data.StepPackageId.IsUnknown() {
+		data.StepPackageId = types.StringValue(at.ActionType)
+	}
 
 	// Parameters
 	sParams, dg := convertStepTemplateToParameterAttributes(ctx, at.Parameters, data.Parameters)
@@ -176,7 +181,7 @@ func mapStepTemplateToResourceModel(ctx context.Context, data *schemas.StepTempl
 	data.Properties = props
 
 	// Packages
-	pkgs, dg := convertStepTemplateToPackageAttributes(at.Packages)
+	pkgs, dg := convertStepTemplateToPackageAttributes(withDefaultPackageSelectionMode(at.Packages))
 	resp.Append(dg...)
 	data.Packages = pkgs
 
@@ -186,6 +191,24 @@ func mapStepTemplateToResourceModel(ctx context.Context, data *schemas.StepTempl
 	data.GitDependencies = gitDepends
 
 	return resp
+}
+
+// withDefaultPackageSelectionMode returns a copy of the packages where a missing SelectionMode is set to
+// "immediate", which is what the server uses when a package has none.
+func withDefaultPackageSelectionMode(pkgs []packages.PackageReference) []packages.PackageReference {
+	result := make([]packages.PackageReference, len(pkgs))
+	for i, pkg := range pkgs {
+		if _, ok := pkg.Properties["SelectionMode"]; !ok {
+			props := make(map[string]string, len(pkg.Properties)+1)
+			for key, value := range pkg.Properties {
+				props[key] = value
+			}
+			props["SelectionMode"] = "immediate"
+			pkg.Properties = props
+		}
+		result[i] = pkg
+	}
+	return result
 }
 
 func mapStepTemplateResourceModelToActionTemplate(ctx context.Context, data schemas.StepTemplateTypeResourceModel) (*actiontemplates.ActionTemplate, diag.Diagnostics) {
