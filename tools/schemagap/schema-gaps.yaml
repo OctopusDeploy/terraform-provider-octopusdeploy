@@ -195,12 +195,6 @@ properties:
     property: KubernetesAgentDetails
     reason: Reported by the Kubernetes agent, read only.
   - resource: "*"
-    property: AvailableStepPackageVersions
-    reason: Computed by the server, read only.
-  - resource: "*"
-    property: LastSavedStepPackageVersion
-    reason: Computed by the server, read only.
-  - resource: "*"
     property: CanBeUsedForProjectVersioning
     reason: Computed by the server, read only.
   - resource: "*"
