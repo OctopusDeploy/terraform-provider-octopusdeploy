@@ -124,11 +124,11 @@ func TestAccOctopusDeployTokenAccountImport(t *testing.T) {
 				Config: testAccTokenAccountBasic(localName, name, description, token, tenantedDeploymentParticipation),
 			},
 			{
-				ResourceName:      resourceName,
-				ImportState:       true,
-				ImportStateVerify: true,
+				ResourceName:            resourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"token"}, // token is sensitive and won't match
-				ImportStateIdFunc: testAccTokenAccountImportStateIdFunc(resourceName),
+				ImportStateIdFunc:       testAccTokenAccountImportStateIdFunc(resourceName),
 			},
 		},
 	})
@@ -193,6 +193,29 @@ func testAccTokenAccountImportStateIdFunc(resourceName string) resource.ImportSt
 
 		return rs.Primary.ID, nil
 	}
+}
+
+// Octopus Server trims the description. A heredoc description, which ends with a newline, must still apply.
+func TestAccOctopusDeployTokenAccountHeredocDescription(t *testing.T) {
+	t.Skip("the server trims the description, which fails the apply with an inconsistent result; needs a provider-wide decision")
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	config := fmt.Sprintf(`resource "octopusdeploy_token_account" "%s" {
+		name        = "%s"
+		token       = "token-value"
+		description = <<-EOT
+			A description from a heredoc
+		EOT
+	}`, localName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha))
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccTokenAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config},
+			{Config: config, PlanOnly: true},
+		},
+	})
 }
 
 // An empty description is kept as configured, so it does not show a diff after apply or refresh.

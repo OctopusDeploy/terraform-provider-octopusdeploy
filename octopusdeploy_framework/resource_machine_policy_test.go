@@ -247,6 +247,30 @@ resource "octopusdeploy_machine_policy" "cron" {
 	})
 }
 
+// Octopus Server trims the description. A heredoc description, which ends with a newline, must still apply.
+func TestAccOctopusDeployMachinePolicyHeredocDescription(t *testing.T) {
+	t.Skip("the server trims the description, which fails the apply with an inconsistent result; needs a provider-wide decision")
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	space := NewTestSpace(t)
+	config := providerSpaceConfig(space.ID) + fmt.Sprintf(`resource "octopusdeploy_machine_policy" "%s" {
+		name        = "%s"
+		space_id    = "%s"
+		description = <<-EOT
+			A description from a heredoc
+		EOT
+	}`, localName, acctest.RandStringFromCharSet(20, acctest.CharSetAlpha), space.ID)
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccMachinePolicyCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{Config: config},
+			{Config: config, PlanOnly: true},
+		},
+	})
+}
+
 // Octopus Server accepts a retry sleep interval of zero, so a configured zero must be sent and kept.
 func TestAccOctopusDeployMachinePolicyZeroRetrySleepInterval(t *testing.T) {
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
