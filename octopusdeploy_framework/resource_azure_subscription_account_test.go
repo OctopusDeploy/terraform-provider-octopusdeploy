@@ -1,8 +1,15 @@
 package octopusdeploy_framework
 
 import (
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/base64"
 	"fmt"
+	"math/big"
 	"testing"
+	"time"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
@@ -10,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"software.sslmate.com/src/go-pkcs12"
 )
 
 func TestAccOctopusDeployAzureSubscriptionAccountBasic(t *testing.T) {
@@ -169,6 +177,94 @@ func TestAccOctopusDeployAzureSubscriptionAccountImport(t *testing.T) {
 			},
 		},
 	})
+}
+
+func TestAccOctopusDeployAzureSubscriptionAccountCertificate(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_azure_subscription_account." + localName
+	subscriptionID := uuid.New()
+	firstCertificate := generateTestPfxData(t, "first.example.com")
+	secondCertificate := generateTestPfxData(t, "second.example.com")
+
+	config := func(certificate string) string {
+		return providerSpaceConfig(space.ID) + fmt.Sprintf(`resource "octopusdeploy_azure_subscription_account" "%s" {
+			name            = "Management Certificate"
+			subscription_id = "%s"
+			certificate     = "%s"
+		}`, localName, subscriptionID, certificate)
+	}
+	var firstThumbprint string
+	thumbprintOnServer := func(changedFrom *string) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			account, err := accounts.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			subscription, ok := account.(*accounts.AzureSubscriptionAccount)
+			if !ok {
+				return fmt.Errorf("account is a %T", account)
+			}
+			if subscription.CertificateThumbprint == "" {
+				return fmt.Errorf("the server has no certificate thumbprint")
+			}
+			if changedFrom == nil {
+				firstThumbprint = subscription.CertificateThumbprint
+			} else if subscription.CertificateThumbprint == *changedFrom {
+				return fmt.Errorf("the certificate thumbprint did not change")
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccAzureSubscriptionAccountCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(firstCertificate),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "certificate", firstCertificate),
+					thumbprintOnServer(nil),
+				),
+			},
+			{
+				Config: config(secondCertificate),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "certificate", secondCertificate),
+					thumbprintOnServer(&firstThumbprint),
+				),
+			},
+		},
+	})
+}
+
+// generateTestPfxData returns a base64 encoded, passwordless PFX holding a self-signed certificate and its key.
+func generateTestPfxData(t *testing.T, commonName string) string {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(time.Now().UnixNano()),
+		Subject:      pkix.Name{CommonName: commonName},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	certificate, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pfx, err := pkcs12.Passwordless.Encode(key, certificate, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return base64.StdEncoding.EncodeToString(pfx)
 }
 
 func testAccAzureSubscriptionAccountBasic(localName, name, description string, subscriptionID uuid.UUID, azureEnvironment, spaceID string) string {
