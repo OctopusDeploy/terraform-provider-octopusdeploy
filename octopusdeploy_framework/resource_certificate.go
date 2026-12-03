@@ -120,12 +120,28 @@ func (r *certificateResource) Delete(ctx context.Context, req resource.DeleteReq
 		return
 	}
 
-	err := certificates.DeleteByID(r.Client, state.SpaceID.ValueString(), state.ID.ValueString())
-	if err != nil {
-		resp.Diagnostics.AddError("Error deleting certificate", err.Error())
-		return
+	// After a replace, the server answers a delete by restoring the previous certificate (archived) in place, once
+	// per replacement, so keep deleting until the certificate is gone.
+	spaceID, id := state.SpaceID.ValueString(), state.ID.ValueString()
+	for attempt := 0; attempt < maxCertificateDeletes; attempt++ {
+		if err := certificates.DeleteByID(r.Client, spaceID, id); err != nil {
+			if !isNotFound(err) {
+				resp.Diagnostics.AddError("Error deleting certificate", err.Error())
+			}
+			return
+		}
+		if _, err := certificates.GetByID(r.Client, spaceID, id); err != nil {
+			if !isNotFound(err) {
+				resp.Diagnostics.AddError("Error checking the certificate was deleted", err.Error())
+			}
+			return
+		}
 	}
+	resp.Diagnostics.AddError("Error deleting certificate", fmt.Sprintf("certificate %s still exists after %d deletes", id, maxCertificateDeletes))
 }
+
+// maxCertificateDeletes bounds the delete loop: one delete per earlier replacement, plus the final delete.
+const maxCertificateDeletes = 1000
 
 func (*certificateResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)

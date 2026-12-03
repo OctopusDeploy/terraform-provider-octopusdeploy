@@ -307,11 +307,11 @@ func testCertificateExists(prefix string) resource.TestCheckFunc {
 
 func testAccCertificateCheckDestroy(s *terraform.State) error {
 	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "octopusdeploy_certficate" {
+		if rs.Type != "octopusdeploy_certificate" {
 			continue
 		}
 
-		certificate, err := octoClient.Certificates.GetByID(rs.Primary.ID)
+		certificate, err := certificates.GetByID(octoClient, rs.Primary.Attributes["space_id"], rs.Primary.ID)
 		if err == nil && certificate != nil {
 			return fmt.Errorf("certificate (%s) still exists", rs.Primary.ID)
 		}
