@@ -57,7 +57,11 @@ func (r *sshKeyAccountResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	state := flattenSSHKeyAccount(createdAccount.(*accounts.SSHKeyAccount), plan)
+	typedAccount, ok := accountAs[*accounts.SSHKeyAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenSSHKeyAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -76,7 +80,11 @@ func (r *sshKeyAccountResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	newState := flattenSSHKeyAccount(account.(*accounts.SSHKeyAccount), state)
+	typedAccount, ok := accountAs[*accounts.SSHKeyAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenSSHKeyAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -101,7 +109,11 @@ func (r *sshKeyAccountResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	state := flattenSSHKeyAccount(updatedAccount.(*accounts.SSHKeyAccount), plan)
+	typedAccount, ok := accountAs[*accounts.SSHKeyAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenSSHKeyAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

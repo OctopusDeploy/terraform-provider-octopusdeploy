@@ -57,7 +57,11 @@ func (r *azureOpenIDConnectAccountResource) Create(ctx context.Context, req reso
 		return
 	}
 
-	state := flattenAppliedAzureOpenIDConnectAccount(createdAccount.(*accounts.AzureOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureOIDCAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAppliedAzureOpenIDConnectAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -76,7 +80,11 @@ func (r *azureOpenIDConnectAccountResource) Read(ctx context.Context, req resour
 		return
 	}
 
-	newState := flattenAzureOpenIDConnectAccount(account.(*accounts.AzureOIDCAccount), state)
+	typedAccount, ok := accountAs[*accounts.AzureOIDCAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenAzureOpenIDConnectAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -101,7 +109,11 @@ func (r *azureOpenIDConnectAccountResource) Update(ctx context.Context, req reso
 		return
 	}
 
-	state := flattenAppliedAzureOpenIDConnectAccount(updatedAccount.(*accounts.AzureOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureOIDCAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAppliedAzureOpenIDConnectAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

@@ -58,7 +58,11 @@ func (r *awsOpenIDConnectAccountResource) Create(ctx context.Context, req resour
 		return
 	}
 
-	state := flattenAwsOpenIDConnectAccount(createdAccount.(*accounts.AwsOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AwsOIDCAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAwsOpenIDConnectAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -77,7 +81,11 @@ func (r *awsOpenIDConnectAccountResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	newState := flattenAwsOpenIDConnectAccount(account.(*accounts.AwsOIDCAccount), state)
+	typedAccount, ok := accountAs[*accounts.AwsOIDCAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenAwsOpenIDConnectAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -102,7 +110,11 @@ func (r *awsOpenIDConnectAccountResource) Update(ctx context.Context, req resour
 		return
 	}
 
-	state := flattenAwsOpenIDConnectAccount(updatedAccount.(*accounts.AwsOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AwsOIDCAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAwsOpenIDConnectAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

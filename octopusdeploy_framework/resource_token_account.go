@@ -57,7 +57,11 @@ func (r *tokenAccountResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	state := flattenTokenAccount(createdAccount.(*accounts.TokenAccount), plan)
+	typedAccount, ok := accountAs[*accounts.TokenAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenTokenAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -76,7 +80,11 @@ func (r *tokenAccountResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	newState := flattenTokenAccount(account.(*accounts.TokenAccount), state)
+	typedAccount, ok := accountAs[*accounts.TokenAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenTokenAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -101,7 +109,11 @@ func (r *tokenAccountResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	state := flattenTokenAccount(updatedAccount.(*accounts.TokenAccount), plan)
+	typedAccount, ok := accountAs[*accounts.TokenAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenTokenAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

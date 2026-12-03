@@ -57,7 +57,11 @@ func (r *gcpAccountResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	state := flattenGcpAccount(createdAccount.(*accounts.GoogleCloudPlatformAccount), plan)
+	typedAccount, ok := accountAs[*accounts.GoogleCloudPlatformAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenGcpAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -76,7 +80,11 @@ func (r *gcpAccountResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	newState := flattenGcpAccount(account.(*accounts.GoogleCloudPlatformAccount), state)
+	typedAccount, ok := accountAs[*accounts.GoogleCloudPlatformAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenGcpAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -101,7 +109,11 @@ func (r *gcpAccountResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	state := flattenGcpAccount(updatedAccount.(*accounts.GoogleCloudPlatformAccount), plan)
+	typedAccount, ok := accountAs[*accounts.GoogleCloudPlatformAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenGcpAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 

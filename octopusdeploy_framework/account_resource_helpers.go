@@ -1,7 +1,11 @@
 package octopusdeploy_framework
 
 import (
+	"fmt"
+
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
@@ -65,4 +69,14 @@ func flattenAccountStringMap(values map[string]string, current types.Map) types.
 	}
 
 	return types.MapValueMust(types.StringType, elements)
+}
+
+// accountAs returns account as T, the type a resource manages. When the server returns another type, such as when
+// importing the ID of a different kind of account, it reports an error naming that type instead.
+func accountAs[T accounts.IAccount](account accounts.IAccount, diags *diag.Diagnostics) (T, bool) {
+	typed, ok := account.(T)
+	if !ok {
+		diags.AddError("Unexpected account type", fmt.Sprintf("account %s is a %s account, which this resource does not manage", account.GetID(), account.GetAccountType()))
+	}
+	return typed, ok
 }

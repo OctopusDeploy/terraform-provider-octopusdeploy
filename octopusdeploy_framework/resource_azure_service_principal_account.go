@@ -59,7 +59,11 @@ func (r *azureServicePrincipalAccountResource) Create(ctx context.Context, req r
 		return
 	}
 
-	state := flattenAzureServicePrincipalAccount(createdAccount.(*accounts.AzureServicePrincipalAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureServicePrincipalAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAzureServicePrincipalAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -78,7 +82,11 @@ func (r *azureServicePrincipalAccountResource) Read(ctx context.Context, req res
 		return
 	}
 
-	newState := flattenAzureServicePrincipalAccount(account.(*accounts.AzureServicePrincipalAccount), state)
+	typedAccount, ok := accountAs[*accounts.AzureServicePrincipalAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenAzureServicePrincipalAccount(typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &newState)...)
 }
 
@@ -103,7 +111,11 @@ func (r *azureServicePrincipalAccountResource) Update(ctx context.Context, req r
 		return
 	}
 
-	state := flattenAzureServicePrincipalAccount(updatedAccount.(*accounts.AzureServicePrincipalAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureServicePrincipalAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAzureServicePrincipalAccount(typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
