@@ -101,6 +101,110 @@ func TestAccOctopusDeployEnvironmentReplacement(t *testing.T) {
 	})
 }
 
+func TestAccOctopusDeployEnvironmentTagsAndExtensionSettings(t *testing.T) {
+	space := NewTestSpace(t)
+	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+	prefix := "octopusdeploy_environment." + localName
+	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
+
+	config := func(environmentAttributes string) string {
+		return space.ProviderConfig() + fmt.Sprintf(`
+			resource "octopusdeploy_tag_set" "tier" {
+				name   = "Tier"
+				scopes = ["Environment"]
+			}
+
+			resource "octopusdeploy_tag" "gold" {
+				name       = "Gold"
+				color      = "#6e6e6e"
+				tag_set_id = octopusdeploy_tag_set.tier.id
+			}
+
+			resource "octopusdeploy_tag" "silver" {
+				name       = "Silver"
+				color      = "#6e6e6e"
+				tag_set_id = octopusdeploy_tag_set.tier.id
+			}
+
+			resource "octopusdeploy_environment" "%s" {
+				name = "%s"
+				%s
+			}`, localName, name, environmentAttributes)
+	}
+	extensionSettings := func(jiraType string, enabled bool) string {
+		return fmt.Sprintf(`
+				jira_extension_settings {
+					environment_type = "%s"
+				}
+
+				jira_service_management_extension_settings {
+					is_enabled = %v
+				}
+
+				servicenow_extension_settings {
+					is_enabled = %v
+				}`, jiraType, enabled, enabled)
+	}
+	checkOnServer := func(tags []string, extensionCount int) resource.TestCheckFunc {
+		return func(s *terraform.State) error {
+			env, err := environments.GetByID(space.Client, space.ID, s.RootModule().Resources[prefix].Primary.ID)
+			if err != nil {
+				return err
+			}
+			if fmt.Sprint(env.EnvironmentTags) != fmt.Sprint(tags) || len(env.ExtensionSettings) != extensionCount {
+				return fmt.Errorf("environment on the server has tags %v and %d extension settings, want %v and %d",
+					env.EnvironmentTags, len(env.ExtensionSettings), tags, extensionCount)
+			}
+			return nil
+		}
+	}
+
+	resource.Test(t, resource.TestCase{
+		CheckDestroy:             testAccEnvironmentCheckDestroy,
+		PreCheck:                 func() { TestAccPreCheck(t) },
+		ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config(`environment_tags = [octopusdeploy_tag.gold.canonical_tag_name]` + extensionSettings("development", true)),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_tags.#", "1"),
+					resource.TestCheckTypeSetElemAttr(prefix, "environment_tags.*", "Tier/Gold"),
+					resource.TestCheckResourceAttr(prefix, "jira_extension_settings.0.environment_type", "development"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.is_enabled", "true"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.is_enabled", "true"),
+					checkOnServer([]string{"Tier/Gold"}, 3),
+				),
+			},
+			{
+				Config: config(`environment_tags = [octopusdeploy_tag.silver.canonical_tag_name]` + extensionSettings("production", false)),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_tags.#", "1"),
+					resource.TestCheckTypeSetElemAttr(prefix, "environment_tags.*", "Tier/Silver"),
+					resource.TestCheckResourceAttr(prefix, "jira_extension_settings.0.environment_type", "production"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.0.is_enabled", "false"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.0.is_enabled", "false"),
+					checkOnServer([]string{"Tier/Silver"}, 3),
+				),
+			},
+			{
+				ResourceName:      prefix,
+				ImportState:       true,
+				ImportStateVerify: true,
+			},
+			{
+				Config: config(`environment_tags = []`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(prefix, "environment_tags.#", "0"),
+					resource.TestCheckResourceAttr(prefix, "jira_extension_settings.#", "0"),
+					resource.TestCheckResourceAttr(prefix, "jira_service_management_extension_settings.#", "0"),
+					resource.TestCheckResourceAttr(prefix, "servicenow_extension_settings.#", "0"),
+					checkOnServer([]string{}, 0),
+				),
+			},
+		},
+	})
+}
+
 func TestAccOctopusDeployEnvironmentSlug(t *testing.T) {
 	space := NewTestSpace(t)
 	localName := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
