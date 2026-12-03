@@ -59,6 +59,7 @@ func (r *platformHubProcessTemplateResource) Create(ctx context.Context, req res
 	}
 
 	gitRef := plan.GitRef.ValueString()
+	defer lockPlatformHubBranch(gitRef)()
 	created, err := platformhubprocesstemplates.Add(r.Client, platformhubprocesstemplates.ProcessTemplateDraft{
 		GitRef:      gitRef,
 		Name:        plan.Name.ValueString(),
@@ -148,6 +149,7 @@ func (r *platformHubProcessTemplateResource) Update(ctx context.Context, req res
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	updated, err := platformhubprocesstemplates.Update(r.Client, processTemplate, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Platform Hub process template", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -170,6 +172,7 @@ func (r *platformHubProcessTemplateResource) Delete(ctx context.Context, req res
 
 	// Octopus decides what a delete removes (see the resource description), so its refusals are reported as they are.
 	// A template that is already gone is not an error.
+	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubprocesstemplates.Delete(r.Client, gitRef, slug, platformhubprocesstemplates.DeleteOptions{
 		ChangeDescription: state.ChangeDescription.ValueString(),
 		DeleteAllVersions: state.DeleteAllVersions.ValueBool(),

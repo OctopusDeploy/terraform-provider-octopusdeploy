@@ -307,9 +307,9 @@ func platformHubReadNotFound(ctx context.Context, resp *resource.ReadResponse, e
 	return false
 }
 
-// platformHubBranchLocks serialises the commits this provider makes to a Platform Hub branch. The parts of a project
-// template are separate resources that Terraform applies in parallel, and Octopus fails a commit that races another
-// commit to the same branch ("cannot lock ref").
+// platformHubBranchLocks serialises the commits this provider makes to a Platform Hub branch: the parts of a project
+// template, process templates and policies. Terraform applies resources in parallel, and Octopus fails a commit that
+// races another commit to the same branch ("cannot lock ref").
 var platformHubBranchLocks sync.Map
 
 // lockPlatformHubBranch locks a branch for a commit and returns the function that unlocks it.

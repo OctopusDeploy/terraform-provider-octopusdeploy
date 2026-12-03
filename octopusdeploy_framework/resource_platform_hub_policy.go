@@ -67,6 +67,7 @@ func (r *platformHubPolicyResource) Create(ctx context.Context, req resource.Cre
 		ViolationReason: plan.ViolationReason.ValueString(),
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	created, err := platformhubpolicies.Add(r.Client, draft, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating Platform Hub policy", platformHubGitWriteError(plan.GitRef.ValueString(), err))
@@ -112,6 +113,7 @@ func (r *platformHubPolicyResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	policy, err := platformhubpolicies.GetBySlug(r.Client, plan.GitRef.ValueString(), plan.Slug.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Platform Hub policy before updating it", err.Error())
@@ -146,6 +148,7 @@ func (r *platformHubPolicyResource) Delete(ctx context.Context, req resource.Del
 	slug := state.Slug.ValueString()
 
 	// Octopus refuses while a version published from the branch is active; that error is reported as it is.
+	defer lockPlatformHubBranch(gitRef)()
 	err := platformhubpolicies.Delete(r.Client, gitRef, slug, platformhubpolicies.DeleteOptions{ChangeDescription: state.ChangeDescription.ValueString()})
 	if err == nil {
 		return
