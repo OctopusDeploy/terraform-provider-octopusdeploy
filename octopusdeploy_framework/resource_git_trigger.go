@@ -193,8 +193,9 @@ func convertListToGitTriggerSources(list types.List) []filters.GitTriggerSource 
 	return gitTriggerSources
 }
 
+// Returns an empty slice rather than nil, so an empty list is sent as [] rather than null
 func convertToStringSlice(list types.List) []string {
-	var result []string
+	result := make([]string, 0, len(list.Elements()))
 	for _, elem := range list.Elements() {
 		result = append(result, elem.(types.String).ValueString())
 	}
