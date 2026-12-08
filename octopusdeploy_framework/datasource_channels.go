@@ -56,12 +56,25 @@ func (d *channelsDataSource) Read(ctx context.Context, req datasource.ReadReques
 	var err error
 	if projectID != "" {
 		// The project's channels endpoint has no IDs filter, so filter in memory when IDs are given.
-		existingChannels, err = channels.GetByProjectID(d.Client, spaceID, channels.QueryByProjectID{
+		queryByProjectID := channels.QueryByProjectID{
 			ProjectID:   projectID,
 			PartialName: query.PartialName,
 			Skip:        query.Skip,
 			Take:        query.Take,
-		})
+		}
+		existingChannels, err = channels.GetByProjectID(d.Client, spaceID, queryByProjectID)
+		// When no paging was requested, read every page so a match beyond the first page is found.
+		if err == nil && len(query.IDs) > 0 && query.Skip == 0 && query.Take == 0 {
+			page := existingChannels
+			for len(page.Items) > 0 && len(existingChannels.Items) < page.TotalResults {
+				queryByProjectID.Skip = len(existingChannels.Items)
+				page, err = channels.GetByProjectID(d.Client, spaceID, queryByProjectID)
+				if err != nil {
+					break
+				}
+				existingChannels.Items = append(existingChannels.Items, page.Items...)
+			}
+		}
 		if err == nil && len(query.IDs) > 0 {
 			existingChannels.Items = util.SliceFilter(existingChannels.Items, func(channel *channels.Channel) bool {
 				return util.SliceContains(query.IDs, channel.ID)

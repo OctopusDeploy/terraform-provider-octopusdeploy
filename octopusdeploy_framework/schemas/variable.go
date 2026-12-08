@@ -1,6 +1,7 @@
 package schemas
 
 import (
+	"context"
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"strings"
@@ -10,6 +11,8 @@ import (
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -153,6 +156,7 @@ func (v VariableSchema) GetResourceSchema() resourceSchema.Schema {
 				Validators: []validator.String{
 					stringvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName(VariableSchemaAttributeNames.ProjectID)),
 				},
+				PlanModifiers: []planmodifier.String{variableOwnerRequiresReplace()},
 			},
 			VariableSchemaAttributeNames.ProjectID: resourceSchema.StringAttribute{
 				DeprecationMessage: fmt.Sprintf("This attribute is deprecated; please use %s instead.", VariableSchemaAttributeNames.OwnerID),
@@ -160,6 +164,7 @@ func (v VariableSchema) GetResourceSchema() resourceSchema.Schema {
 				Validators: []validator.String{
 					stringvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName(VariableSchemaAttributeNames.OwnerID)),
 				},
+				PlanModifiers: []planmodifier.String{variableOwnerRequiresReplace()},
 			},
 			VariableSchemaAttributeNames.IsEditable: resourceSchema.BoolAttribute{
 				Default:            booldefault.StaticBool(true),
@@ -230,4 +235,43 @@ type VariablesDataSourceModel struct {
 	Value          types.String `tfsdk:"value"`
 
 	ResourceModel
+}
+
+// variableOwnerRequiresReplace replaces the variable when its effective owner (project_id, else owner_id) changes.
+// A variable cannot be moved between owners in place, and an update against the new owner cannot find the variable.
+// Switching between project_id and owner_id with the same value does not require replacement.
+func variableOwnerRequiresReplace() planmodifier.String {
+	description := "Changing the owner of the variable requires the variable to be replaced."
+	return stringplanmodifier.RequiresReplaceIf(func(ctx context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+		var stateProjectID, stateOwnerID, planProjectID, planOwnerID types.String
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(VariableSchemaAttributeNames.ProjectID), &stateProjectID)...)
+		resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(VariableSchemaAttributeNames.OwnerID), &stateOwnerID)...)
+		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(VariableSchemaAttributeNames.ProjectID), &planProjectID)...)
+		resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(VariableSchemaAttributeNames.OwnerID), &planOwnerID)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
+
+		resp.RequiresReplace = VariableOwnerChanged(stateProjectID, stateOwnerID, planProjectID, planOwnerID)
+	}, description, description)
+}
+
+// VariableOwnerChanged reports whether the effective variable owner differs between state and plan.
+// The effective owner is project_id when set, otherwise owner_id (the same precedence the resource uses).
+func VariableOwnerChanged(stateProjectID, stateOwnerID, planProjectID, planOwnerID types.String) bool {
+	effectiveOwner := func(projectID, ownerID types.String) types.String {
+		if !projectID.IsNull() {
+			return projectID
+		}
+		return ownerID
+	}
+
+	stateOwner := effectiveOwner(stateProjectID, stateOwnerID)
+	planOwner := effectiveOwner(planProjectID, planOwnerID)
+	if planOwner.IsUnknown() {
+		// Unknown until apply; it may resolve to the same owner, so keep the existing in-place update behaviour
+		return false
+	}
+
+	return stateOwner.ValueString() != planOwner.ValueString()
 }

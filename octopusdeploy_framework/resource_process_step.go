@@ -149,8 +149,6 @@ func (r *processStepResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	resp.Diagnostics.HasError()
-
 	step, exists := process.FindStepByID(stepId)
 	if !exists {
 		// Remove from state when not found in the process, so terraform will try to recreate it
@@ -159,7 +157,10 @@ func (r *processStepResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	mapProcessStepToState(process, step, data)
+	resp.Diagnostics.Append(mapProcessStepToState(process, step, data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("process step read (%s)", step.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -211,7 +212,10 @@ func (r *processStepResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	mapProcessStepToState(updatedProcess, updatedStep, data)
+	resp.Diagnostics.Append(mapProcessStepToState(updatedProcess, updatedStep, data)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("process step updated (%s)", updatedStep.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

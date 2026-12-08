@@ -5,6 +5,7 @@ import (
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/actions"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/actiontemplates"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/newclient"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -40,37 +41,51 @@ func (d *stepTemplateDataSource) Read(ctx context.Context, req datasource.ReadRe
 		return
 	}
 
-	search := actiontemplates.ActionTemplateSearch{
-		ID:   data.ID.ValueString(),
-		Name: data.Name.ValueString(),
-	}
-
 	if (data.ID.IsNull() || data.ID.IsUnknown() || data.ID.ValueString() == "") && (data.Name.IsNull() || data.Name.IsUnknown() || data.Name.ValueString() == "") {
 		resp.Diagnostics.AddError("Invalid Step Template", "Either the 'id' or 'name' attribute must be specified.")
 		return
 	}
 
-	util.DatasourceReading(ctx, "step_template", search)
+	util.DatasourceReading(ctx, "step_template", map[string]string{"id": data.ID.ValueString(), "name": data.Name.ValueString()})
 
-	actionTemplates, err := actiontemplates.Get(d.Config.Client, data.SpaceID.ValueString(), search)
+	var actionTemplateMatch *actiontemplates.ActionTemplate
+	if name := data.Name.ValueString(); name != "" {
+		// Name takes precedence when both are set, as it always has
+		actionTemplateMatch, err = findActionTemplateByName(d.Config.Client, data.SpaceID.ValueString(), name)
+	} else {
+		actionTemplateMatch, err = actiontemplates.GetByID(d.Config.Client, data.SpaceID.ValueString(), data.ID.ValueString())
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to load step template", err.Error())
 		return
 	}
 
-	actionTemplateMatch := findActionTemplateByName(actionTemplates.Items, data.Name.ValueString())
-
 	resp.Diagnostics.Append(mapStepTemplateToDatasourceModel(&data, actionTemplateMatch)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func findActionTemplateByName(actionTemplates []*actiontemplates.ActionTemplate, name string) *actiontemplates.ActionTemplate {
-	// If there was no name specified, the ID must have been specified, so return the first match
-	if name == "" {
-		return actionTemplates[0]
-	}
+// findActionTemplateByName returns the first step template whose name matches exactly, searching every page of
+// the partial name results. Returns nil when there is no match.
+func findActionTemplateByName(client newclient.Client, spaceID string, name string) (*actiontemplates.ActionTemplate, error) {
+	query := actiontemplates.Query{PartialName: name, Take: 100}
+	for {
+		page, err := actiontemplates.GetByQuery(client, spaceID, query)
+		if err != nil {
+			return nil, err
+		}
 
-	// Otherwise, find the first match by name
+		if match := findActionTemplateInPage(page.Items, name); match != nil {
+			return match, nil
+		}
+
+		query.Skip += len(page.Items)
+		if len(page.Items) == 0 || query.Skip >= page.TotalResults {
+			return nil, nil
+		}
+	}
+}
+
+func findActionTemplateInPage(actionTemplates []*actiontemplates.ActionTemplate, name string) *actiontemplates.ActionTemplate {
 	for _, at := range actionTemplates {
 		if at.Name == name {
 			return at

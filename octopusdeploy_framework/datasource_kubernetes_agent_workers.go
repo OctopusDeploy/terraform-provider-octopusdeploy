@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
@@ -61,10 +62,30 @@ func (d *kubernetesAgentWorkersDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 
-	util.DatasourceResultCount(ctx, "kubernetes agent workers", len(existingWorkers.Items))
+	items := existingWorkers.Items
+	// The server does not apply the thumbprint filter to workers, so filter in memory,
+	// reading every page when no paging was requested
+	if query.Thumbprint != "" {
+		if query.Skip == 0 && query.Take == 0 {
+			for len(existingWorkers.Items) > 0 && len(items) < existingWorkers.TotalResults {
+				query.Skip = len(items)
+				existingWorkers, err = workers.Get(d.Client, data.SpaceID.ValueString(), query)
+				if err != nil {
+					resp.Diagnostics.AddError("unable to load kubernetes agent workers", err.Error())
+					return
+				}
+				items = append(items, existingWorkers.Items...)
+			}
+		}
+		items = util.SliceFilter(items, func(worker *machines.Worker) bool {
+			return kubernetesAgentWorkerHasThumbprint(worker, query.Thumbprint)
+		})
+	}
 
-	flattened := make([]attr.Value, 0, len(existingWorkers.Items))
-	for _, worker := range existingWorkers.Items {
+	util.DatasourceResultCount(ctx, "kubernetes agent workers", len(items))
+
+	flattened := make([]attr.Value, 0, len(items))
+	for _, worker := range items {
 		value, diags := flattenKubernetesAgentWorkerDataSource(ctx, worker)
 		resp.Diagnostics.Append(diags...)
 		if value != nil {
@@ -85,4 +106,12 @@ func (d *kubernetesAgentWorkersDataSource) Read(ctx context.Context, req datasou
 	data.ID = types.StringValue("KubernetesAgentWorkers " + time.Now().UTC().String())
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
+}
+
+func kubernetesAgentWorkerHasThumbprint(worker *machines.Worker, thumbprint string) bool {
+	endpoint, ok := worker.Endpoint.(*machines.KubernetesTentacleEndpoint)
+	if !ok || endpoint.TentacleEndpointConfiguration == nil {
+		return false
+	}
+	return strings.EqualFold(endpoint.TentacleEndpointConfiguration.Thumbprint, thumbprint)
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/packages"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -56,6 +57,8 @@ func (r *builtInTriggerResource) Create(ctx context.Context, req resource.Create
 	}
 
 	projectId := data.ProjectID.ValueString()
+	internal.KeyedMutex.Lock(projectId)
+	defer internal.KeyedMutex.Unlock(projectId)
 	project, err := projects.GetByID(r.Client, data.SpaceID.ValueString(), projectId)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read associated project for built-in trigger", err.Error())
@@ -121,6 +124,8 @@ func (r *builtInTriggerResource) Update(ctx context.Context, req resource.Update
 	}
 
 	projectId := data.ProjectID.ValueString()
+	internal.KeyedMutex.Lock(projectId)
+	defer internal.KeyedMutex.Unlock(projectId)
 	existingProject, err := projects.GetByID(r.Client, data.SpaceID.ValueString(), projectId)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read associated project for built-in trigger", err.Error())
@@ -159,6 +164,8 @@ func (r *builtInTriggerResource) Delete(ctx context.Context, req resource.Delete
 	}
 
 	projectId := state.ProjectID.ValueString()
+	internal.KeyedMutex.Lock(projectId)
+	defer internal.KeyedMutex.Unlock(projectId)
 	project, err := projects.GetByID(r.Client, state.SpaceID.ValueString(), projectId)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to read associated project for built-in trigger", err.Error())
