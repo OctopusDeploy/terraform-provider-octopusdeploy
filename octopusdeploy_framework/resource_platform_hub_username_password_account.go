@@ -64,7 +64,11 @@ func (u *platformHubUsernamePasswordAccountResource) Create(ctx context.Context,
 		return
 	}
 
-	setPlatformHubUsernamePasswordAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubUsernamePasswordAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubUsernamePasswordAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubUsernamePasswordAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub Username-Password account created", map[string]interface{}{
 		"id":          plan.ID.ValueString(),
@@ -94,7 +98,11 @@ func (u *platformHubUsernamePasswordAccountResource) Read(ctx context.Context, r
 		return
 	}
 
-	setPlatformHubUsernamePasswordAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubUsernamePasswordAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubUsernamePasswordAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubUsernamePasswordAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -121,7 +129,11 @@ func (u *platformHubUsernamePasswordAccountResource) Update(ctx context.Context,
 		return
 	}
 
-	setPlatformHubUsernamePasswordAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubUsernamePasswordAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubUsernamePasswordAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubUsernamePasswordAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

@@ -65,7 +65,11 @@ func (g *platformHubGenericOidcAccountResource) Create(ctx context.Context, req 
 		return
 	}
 
-	setPlatformHubGenericOidcAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubGenericOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGenericOidcAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGenericOidcAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub Generic OIDC account created", map[string]interface{}{
 		"id":          plan.ID.ValueString(),
@@ -95,7 +99,11 @@ func (g *platformHubGenericOidcAccountResource) Read(ctx context.Context, req re
 		return
 	}
 
-	setPlatformHubGenericOidcAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubGenericOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGenericOidcAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGenericOidcAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -122,7 +130,11 @@ func (g *platformHubGenericOidcAccountResource) Update(ctx context.Context, req 
 		return
 	}
 
-	setPlatformHubGenericOidcAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubGenericOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGenericOidcAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGenericOidcAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
@@ -206,7 +218,7 @@ func setPlatformHubGenericOidcAccount(ctx context.Context, model *schemas.Platfo
 		model.ExecutionSubjectKeys = types.SetValueMust(types.StringType, []attr.Value{})
 	}
 
-	if account.Audience != "" {
+	if account.Audience != "" || model.Audience.IsUnknown() {
 		model.Audience = types.StringValue(account.Audience)
 	}
 

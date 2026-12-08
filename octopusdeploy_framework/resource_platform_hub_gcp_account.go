@@ -64,7 +64,11 @@ func (g *platformHubGcpAccountResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	setPlatformHubGcpAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubGcpAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGcpAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGcpAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub GCP account created", map[string]interface{}{
 		"id":          plan.ID.ValueString(),
@@ -94,7 +98,11 @@ func (g *platformHubGcpAccountResource) Read(ctx context.Context, req resource.R
 		return
 	}
 
-	setPlatformHubGcpAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubGcpAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGcpAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGcpAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -121,7 +129,11 @@ func (g *platformHubGcpAccountResource) Update(ctx context.Context, req resource
 		return
 	}
 
-	setPlatformHubGcpAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubGcpAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubGcpAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubGcpAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

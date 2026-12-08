@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/accounts"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubaccounts"
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -93,6 +94,17 @@ func accountAs[T accounts.IAccount](account accounts.IAccount, diags *diag.Diagn
 	typed, ok := account.(T)
 	if !ok {
 		diags.AddError("Unexpected account type", fmt.Sprintf("account %s is a %s account, which this resource does not manage", account.GetID(), account.GetAccountType()))
+	}
+	return typed, ok
+}
+
+// platformHubAccountAs returns account as T, the type a Platform Hub account resource manages. When the server returns
+// another type, such as when importing the ID of a different kind of account, it reports an error naming that type
+// instead.
+func platformHubAccountAs[T platformhubaccounts.IPlatformHubAccount](account platformhubaccounts.IPlatformHubAccount, diags *diag.Diagnostics) (T, bool) {
+	typed, ok := account.(T)
+	if !ok {
+		diags.AddError("Unexpected Platform Hub account type", fmt.Sprintf("Platform Hub account %s is a %s account, which this resource does not manage", account.GetID(), account.GetAccountType()))
 	}
 	return typed, ok
 }

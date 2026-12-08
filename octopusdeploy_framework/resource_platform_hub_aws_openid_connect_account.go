@@ -63,7 +63,11 @@ func (a *platformHubAwsOpenIDConnectAccountResource) Create(ctx context.Context,
 		return
 	}
 
-	setPlatformHubAwsOIDCAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubAwsOIDCAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsOIDCAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsOIDCAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub AWS OpenID Connect account created", map[string]interface{}{
 		"id":          plan.ID.ValueString(),
@@ -93,7 +97,11 @@ func (a *platformHubAwsOpenIDConnectAccountResource) Read(ctx context.Context, r
 		return
 	}
 
-	setPlatformHubAwsOIDCAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubAwsOIDCAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsOIDCAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsOIDCAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -120,7 +128,11 @@ func (a *platformHubAwsOpenIDConnectAccountResource) Update(ctx context.Context,
 		return
 	}
 
-	setPlatformHubAwsOIDCAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubAwsOIDCAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsOIDCAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsOIDCAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

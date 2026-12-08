@@ -64,7 +64,11 @@ func (a *platformHubAzureServicePrincipalAccountResource) Create(ctx context.Con
 		return
 	}
 
-	setPlatformHubAzureServicePrincipalAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubAzureServicePrincipalAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureServicePrincipalAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureServicePrincipalAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub Azure Service Principal account created", map[string]interface{}{
 		"id":   plan.ID.ValueString(),
@@ -93,7 +97,11 @@ func (a *platformHubAzureServicePrincipalAccountResource) Read(ctx context.Conte
 		return
 	}
 
-	setPlatformHubAzureServicePrincipalAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubAzureServicePrincipalAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureServicePrincipalAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureServicePrincipalAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -120,7 +128,11 @@ func (a *platformHubAzureServicePrincipalAccountResource) Update(ctx context.Con
 		return
 	}
 
-	setPlatformHubAzureServicePrincipalAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubAzureServicePrincipalAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureServicePrincipalAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureServicePrincipalAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 
