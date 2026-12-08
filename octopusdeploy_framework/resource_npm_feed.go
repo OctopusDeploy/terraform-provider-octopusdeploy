@@ -128,7 +128,7 @@ func (r *npmFeedTypeResource) Update(ctx context.Context, req resource.UpdateReq
 	if !ok {
 		return
 	}
-	updateDataFromNpmFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromNpmFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("NPM feed updated (%s)", data.ID))
 

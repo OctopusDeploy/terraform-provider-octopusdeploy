@@ -143,7 +143,7 @@ func (r *googleContainerRegistryFeedTypeResource) Update(ctx context.Context, re
 	if !ok {
 		return
 	}
-	updateGoogleDataFromDockerContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateGoogleDataFromDockerContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Google Container Registry feed updated (%s)", data.ID))
 

@@ -130,7 +130,7 @@ func (r *nugetFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 	if !ok {
 		return
 	}
-	updateDataFromNugetFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromNugetFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Nuget feed updated (%s)", data.ID))
 

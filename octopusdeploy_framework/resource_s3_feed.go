@@ -127,7 +127,7 @@ func (r *s3FeedTypeResource) Update(ctx context.Context, req resource.UpdateRequ
 	if !ok {
 		return
 	}
-	updateDataFromS3Feed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromS3Feed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("S3 feed updated (%s)", data.ID))
 

@@ -130,7 +130,7 @@ func (r *helmFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 	if !ok {
 		return
 	}
-	updateDataFromHelmFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromHelmFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Helm feed updated (%s)", data.ID))
 

@@ -130,7 +130,7 @@ func (r *artifactoryGenericFeedTypeResource) Update(ctx context.Context, req res
 	if !ok {
 		return
 	}
-	updateDataFromArtifactoryGenericFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromArtifactoryGenericFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("ArtifactoryGeneric feed updated (%s)", data.ID))
 

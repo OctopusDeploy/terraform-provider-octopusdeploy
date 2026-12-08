@@ -142,7 +142,7 @@ func (r *azureContainerRegistryFeedTypeResource) Update(ctx context.Context, req
 	if !ok {
 		return
 	}
-	updateDataFromAzureContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromAzureContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Azure Container Registry feed updated (%s)", data.ID))
 

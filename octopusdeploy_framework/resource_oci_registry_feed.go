@@ -127,7 +127,7 @@ func (r *ociRegistryFeedTypeResource) Update(ctx context.Context, req resource.U
 	if !ok {
 		return
 	}
-	updateDataFromOCIRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromOCIRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("OCI Registry feed updated (%s)", data.ID))
 

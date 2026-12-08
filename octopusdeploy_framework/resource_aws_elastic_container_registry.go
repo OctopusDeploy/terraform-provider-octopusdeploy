@@ -130,7 +130,7 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Update(ctx context.Context
 	if !ok {
 		return
 	}
-	updateDataFromAwsElasticContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromAwsElasticContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	util.Updated(ctx, resourceDescription, updatedFeed.GetID())
 }

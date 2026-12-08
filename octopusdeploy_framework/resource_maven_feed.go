@@ -128,7 +128,7 @@ func (r *mavenFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 	if !ok {
 		return
 	}
-	updateDataFromMavenFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromMavenFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Maven feed updated (%s)", data.ID))
 

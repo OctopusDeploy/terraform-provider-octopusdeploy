@@ -130,7 +130,7 @@ func (r *githubRepositoryFeedTypeResource) Update(ctx context.Context, req resou
 	if !ok {
 		return
 	}
-	updateDataFromGitHubRepositoryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromGitHubRepositoryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GitHub Repository feed updated (%s)", data.ID))
 

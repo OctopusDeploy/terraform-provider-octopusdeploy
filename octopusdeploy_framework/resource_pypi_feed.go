@@ -128,7 +128,7 @@ func (r *pyPiFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 	if !ok {
 		return
 	}
-	updateDataFromPyPiFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromPyPiFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("PyPI feed updated (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

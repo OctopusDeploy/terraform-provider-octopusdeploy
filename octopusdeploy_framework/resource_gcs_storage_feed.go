@@ -126,7 +126,7 @@ func (r *gcsStorageFeedTypeResource) Update(ctx context.Context, req resource.Up
 	if !ok {
 		return
 	}
-	updateDataFromGcsStorageFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromGcsStorageFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GCS feed updated (%s)", data.ID))
 

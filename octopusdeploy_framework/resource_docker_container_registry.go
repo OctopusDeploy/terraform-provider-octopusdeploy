@@ -128,7 +128,7 @@ func (r *dockerContainerRegistryFeedTypeResource) Update(ctx context.Context, re
 	if !ok {
 		return
 	}
-	updateDataFromDockerContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
+	updateDataFromDockerContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Docker Container Registry feed updated (%s)", data.ID))
 
