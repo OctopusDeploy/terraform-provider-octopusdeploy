@@ -101,6 +101,19 @@ func (r *listeningTentacleDeploymentTargetResource) Update(ctx context.Context, 
 	deploymentTarget := schemas.ExpandListeningTentacleDeploymentTarget(plan)
 	deploymentTarget.ID = state.ID.ValueString()
 
+	// The server resets upgrade locking when the details are left out, so send back what the server has when
+	// tentacle_version_details is not configured.
+	if endpoint, ok := deploymentTarget.Endpoint.(*machines.ListeningTentacleEndpoint); ok && endpoint.TentacleVersionDetails == nil {
+		existing, err := machines.GetByID(r.Client, state.SpaceID.ValueString(), state.ID.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError("unable to load listening tentacle deployment target", err.Error())
+			return
+		}
+		if existingEndpoint, err := machines.ToEndpointResource(existing.Endpoint); err == nil {
+			endpoint.TentacleVersionDetails = existingEndpoint.TentacleVersionDetails
+		}
+	}
+
 	updated, err := machines.Update(r.Client, deploymentTarget)
 	if err != nil {
 		resp.Diagnostics.AddError("unable to update listening tentacle deployment target", err.Error())

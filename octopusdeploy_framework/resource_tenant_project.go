@@ -72,7 +72,7 @@ func (t *tenantProjectResource) Create(ctx context.Context, req resource.CreateR
 
 	plan.ID = types.StringValue(util.BuildCompositeId(spaceId, plan.TenantID.ValueString(), plan.ProjectID.ValueString()))
 	plan.SpaceID = types.StringValue(spaceId)
-	plan.EnvironmentIDs = util.FlattenStringList(tenant.ProjectEnvironments[plan.ProjectID.ValueString()])
+	plan.EnvironmentIDs = flattenTenantProjectEnvironmentIDs(plan.EnvironmentIDs, tenant.ProjectEnvironments[plan.ProjectID.ValueString()])
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	tflog.Info(ctx, fmt.Sprintf("tenant (%s) connected to project (%#v)", plan.TenantID.ValueString(), plan.ProjectID.ValueString()))
@@ -104,8 +104,10 @@ func (t *tenantProjectResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	data.EnvironmentIDs = util.FlattenStringList(environmentIDs)
+	data.EnvironmentIDs = flattenTenantProjectEnvironmentIDs(data.EnvironmentIDs, environmentIDs)
 	data.SpaceID = types.StringValue(spaceID)
+	data.TenantID = types.StringValue(tenantID)
+	data.ProjectID = types.StringValue(projectID)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -137,6 +139,7 @@ func (t *tenantProjectResource) Update(ctx context.Context, req resource.UpdateR
 	_, err = tenants.Update(t.Client, tenant)
 	if err != nil {
 		resp.Diagnostics.AddError("cannot update tenant environment", err.Error())
+		return
 	}
 
 	plan.ID = types.StringValue(util.BuildCompositeId(spaceId, plan.TenantID.ValueString(), plan.ProjectID.ValueString()))
@@ -170,15 +173,12 @@ func (t *tenantProjectResource) Delete(ctx context.Context, req resource.DeleteR
 	tenant, err := tenants.GetByID(t.Client, spaceId, data.TenantID.ValueString())
 	if err != nil {
 		var apiError *core.APIError
-		if errors.As(err, &apiError) {
-			if apiError.StatusCode == http.StatusNotFound {
-				tflog.Info(ctx, fmt.Sprintf("tenant (%s) no longer exists", data.TenantID.ValueString()))
-				return
-			}
-		} else {
-			resp.Diagnostics.AddError("cannot load tenant", err.Error())
+		if errors.As(err, &apiError) && apiError.StatusCode == http.StatusNotFound {
+			tflog.Info(ctx, fmt.Sprintf("tenant (%s) no longer exists", data.TenantID.ValueString()))
 			return
 		}
+		resp.Diagnostics.AddError("cannot load tenant", err.Error())
+		return
 	}
 
 	delete(tenant.ProjectEnvironments, data.ProjectID.ValueString())
@@ -192,4 +192,13 @@ func (t *tenantProjectResource) Delete(ctx context.Context, req resource.DeleteR
 
 func (t *tenantProjectResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// flattenTenantProjectEnvironmentIDs returns the environment IDs to store. environment_ids is optional, so it stays
+// null when it was not set and the tenant is connected to the project for no particular environments.
+func flattenTenantProjectEnvironmentIDs(prior types.List, environmentIDs []string) types.List {
+	if prior.IsNull() && len(environmentIDs) == 0 {
+		return types.ListNull(types.StringType)
+	}
+	return util.FlattenStringList(environmentIDs)
 }

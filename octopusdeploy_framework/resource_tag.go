@@ -220,7 +220,15 @@ func (t *tagTypeResource) Update(ctx context.Context, req resource.UpdateRequest
 	var updatedTag *tagsets.Tag
 	for i := 0; i < len(tagSet.Tags); i++ {
 		if tagSet.Tags[i].ID == state.ID.ValueString() || tagSet.Tags[i].Name == data.Name.ValueString() {
+			existingTag := tagSet.Tags[i]
 			tagSet.Tags[i] = schemas.MapFromStateToTag(data)
+			// Computed values are unknown in an update plan; keep the existing tag's rather than sending empty ones.
+			if data.ID.IsUnknown() {
+				tagSet.Tags[i].ID = existingTag.ID
+			}
+			if data.SortOrder.IsUnknown() {
+				tagSet.Tags[i].SortOrder = existingTag.SortOrder
+			}
 
 			updatedTagSet, err := tagsets.Update(t.Client, tagSet)
 			if err != nil {

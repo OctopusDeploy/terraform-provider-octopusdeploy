@@ -16,7 +16,7 @@ func (m SSHConnectionWorkerSchema) GetResourceSchema() resourceSchema.Schema {
 		Description: "This resource manages a SSH connection worker in Octopus Deploy.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id":                GetIdResourceSchema(),
-			"space_id":          GetSpaceIdResourceSchema("Listening tentacle worker"),
+			"space_id":          GetSpaceIdRequiresReplaceResourceSchema("Listening tentacle worker"),
 			"name":              GetNameResourceSchema(true),
 			"is_disabled":       GetOptionalBooleanResourceAttribute("When disabled, worker will not be included in any deployments", false),
 			"machine_policy_id": GetRequiredStringResourceSchema("Select the machine policy"),

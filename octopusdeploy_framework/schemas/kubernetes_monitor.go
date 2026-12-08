@@ -2,6 +2,7 @@ package schemas
 
 import (
 	"regexp"
+	"strings"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/kubernetesmonitors"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -103,7 +104,11 @@ func MapFromKubernetesMonitorToState(
 	data.MachineID = types.StringValue(monitor.MachineID)
 
 	if monitor.InstallationID != nil {
-		data.InstallationID = types.StringValue(monitor.InstallationID.String())
+		// Octopus returns the UUID in lower case, so keep the configured casing when it is the same ID.
+		installationID := monitor.InstallationID.String()
+		if data.InstallationID.IsNull() || data.InstallationID.IsUnknown() || !strings.EqualFold(data.InstallationID.ValueString(), installationID) {
+			data.InstallationID = types.StringValue(installationID)
+		}
 	}
 
 	if authToken != "" {
@@ -115,6 +120,14 @@ func MapFromKubernetesMonitorToState(
 
 	if certThumbprint != "" {
 		data.CertificateThumbprint = types.StringValue(certThumbprint)
+	}
+
+	// A value the response did not include cannot stay unknown after apply.
+	if data.AuthenticationToken.IsUnknown() {
+		data.AuthenticationToken = types.StringNull()
+	}
+	if data.CertificateThumbprint.IsUnknown() {
+		data.CertificateThumbprint = types.StringNull()
 	}
 
 	// Note: PreserveAuthenticationToken is preserved from the existing state

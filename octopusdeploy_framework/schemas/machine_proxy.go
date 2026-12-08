@@ -51,7 +51,7 @@ func (p MachineProxySchema) GetResourceSchema() resourceSchema.Schema {
 		Description: "This resource manages machine proxies in Octopus Deploy.",
 		Attributes: map[string]resourceSchema.Attribute{
 			"id":       GetIdResourceSchema(),
-			"space_id": GetSpaceIdResourceSchema(MachineProxyResourceName),
+			"space_id": GetSpaceIdRequiresReplaceResourceSchema(MachineProxyResourceName),
 			"name":     GetNameResourceSchema(true),
 			"host": util.ResourceString().
 				Required().
