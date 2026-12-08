@@ -105,7 +105,9 @@ func (r *platformHubProjectTemplateChannelResource) Update(ctx context.Context, 
 		return
 	}
 
-	// Read the channel first, so the rules this resource does not support are kept.
+	// Read the channel first, so the rules this resource does not support are kept. Lock before the read so another
+	// write to the branch can't land between the read and the update.
+	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	channel, err := platformhubprojecttemplates.GetChannel(r.Client, plan.GitRef.ValueString(), plan.TemplateSlug.ValueString(), state.Slug.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading Platform Hub project template channel before updating it", err.Error())
@@ -116,7 +118,6 @@ func (r *platformHubProjectTemplateChannelResource) Update(ctx context.Context, 
 		return
 	}
 
-	defer lockPlatformHubBranch(plan.GitRef.ValueString())()
 	updated, err := platformhubprojecttemplates.UpdateChannel(r.Client, channel, plan.ChangeDescription.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating Platform Hub project template channel", platformHubGitWriteError(plan.GitRef.ValueString(), err))
