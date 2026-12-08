@@ -39,7 +39,7 @@ resource "octopusdeploy_platform_hub_project_template_share" "example" {
 
 ### Read-Only
 
-- `id` (String) The ID of this resource, the template slug.
+- `id` (String) The ID of this resource, the template slug. Sharing applies to the template on every branch, so the ID has no branch. Import it with `<git_ref>:<slug>`, because `git_ref` is required.
 
 ## Import
 

@@ -92,7 +92,9 @@ func (r *platformHubPolicyVersionResource) Read(ctx context.Context, req resourc
 
 	version, err := findPlatformHubPolicyVersion(r.Client, state.Slug.ValueString(), state.Version.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading Platform Hub policy version", err.Error())
+		if !platformHubReadNotFound(ctx, resp, err, fmt.Sprintf("Version %s of policy %q", state.Version.ValueString(), state.Slug.ValueString())) {
+			resp.Diagnostics.AddError("Error reading Platform Hub policy version", err.Error())
+		}
 		return
 	}
 	if version == nil {
@@ -111,7 +113,8 @@ func (r *platformHubPolicyVersionResource) Update(ctx context.Context, req resou
 		return
 	}
 
-	// Only is_active changes in place.
+	// Only is_active, and git_ref written another way for the same branch, change in place. Setting the activation it
+	// already has is harmless.
 	key := platformHubPolicyVersionKey{slug: plan.Slug.ValueString(), version: plan.Version.ValueString()}
 	version, err := r.changeActivation(key, plan.IsActive.ValueBool())
 	if err != nil {
@@ -213,7 +216,7 @@ func setPlatformHubPolicyVersion(model *schemas.PlatformHubPolicyVersionModel, v
 	if model.GitRef.IsNull() || !platformHubGitRefsEqual(model.GitRef.ValueString(), version.GetGitRef()) {
 		model.GitRef = types.StringValue(version.GetGitRef())
 	}
-	model.ID = types.StringValue(fmt.Sprintf("%s:%s:%s", model.GitRef.ValueString(), model.Slug.ValueString(), model.Version.ValueString()))
+	model.ID = types.StringValue(platformHubGitID(model.GitRef.ValueString(), model.Slug.ValueString(), model.Version.ValueString()))
 	model.IsActive = types.BoolValue(version.IsActivated())
 	model.GitCommit = types.StringValue(version.GetGitCommit())
 	model.PublishedDate = types.StringValue(version.GetPublishedDate().Format(time.RFC3339))

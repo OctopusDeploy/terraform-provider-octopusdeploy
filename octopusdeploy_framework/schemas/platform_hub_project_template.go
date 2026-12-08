@@ -41,11 +41,16 @@ type PlatformHubProjectTemplateModel struct {
 
 // platformHubGitRefAttribute is the git_ref of a resource that writes to the Platform Hub repository.
 func platformHubGitRefAttribute(what string) resourceSchema.StringAttribute {
+	return platformHubGitRefAttributeWithWarning(what, "")
+}
+
+// platformHubGitRefAttributeWithWarning is platformHubGitRefAttribute with a plan warning when the branch changes.
+func platformHubGitRefAttributeWithWarning(what string, warning string) resourceSchema.StringAttribute {
 	return util.ResourceString().
 		Required().
 		Validators(stringvalidator.LengthAtLeast(1)).
-		PlanModifiers(stringplanmodifier.RequiresReplace()).
-		Description("The branch of the Platform Hub repository to write " + what + " to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings.").
+		PlanModifiers(platformHubGitRefRequiresReplace(warning)).
+		Description("The branch of the Platform Hub repository to write " + what + " to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings. Changing it to another branch replaces the resource: Terraform deletes it from the old branch and creates it on the new one. Writing the same branch another way, such as `main` and `refs/heads/main`, does not.").
 		Build()
 }
 
@@ -106,7 +111,7 @@ func (p PlatformHubProjectTemplateSchema) GetResourceSchema() resourceSchema.Sch
 				PlanModifiers(stringplanmodifier.UseStateForUnknown()).
 				Description("The ID of this project template, `<git_ref>:<slug>`.").
 				Build(),
-			"git_ref": platformHubGitRefAttribute("the template"),
+			"git_ref": platformHubGitRefAttributeWithWarning("the template", platformHubTemplateGitRefWarning),
 			"slug": util.ResourceString().
 				Computed().
 				PlanModifiers(stringplanmodifier.UseStateForUnknown()).

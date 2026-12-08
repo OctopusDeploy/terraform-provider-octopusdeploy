@@ -87,7 +87,9 @@ func (r *platformHubProcessTemplateShareResource) Read(ctx context.Context, req 
 
 	sharing, err := platformhubprocesstemplates.GetSharingConfiguration(r.Client, state.Slug.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading the sharing of Platform Hub process template", err.Error())
+		if !platformHubReadNotFound(ctx, resp, err, fmt.Sprintf("Process template %q", state.Slug.ValueString())) {
+			resp.Diagnostics.AddError("Error reading the sharing of Platform Hub process template", err.Error())
+		}
 		return
 	}
 

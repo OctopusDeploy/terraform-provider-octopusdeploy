@@ -56,8 +56,8 @@ func (p PlatformHubPolicySchema) GetResourceSchema() resourceSchema.Schema {
 			"git_ref": util.ResourceString().
 				Required().
 				Validators(stringvalidator.LengthAtLeast(1)).
-				PlanModifiers(stringplanmodifier.RequiresReplace()).
-				Description("The branch of the Platform Hub repository to write the policy to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings.").
+				PlanModifiers(platformHubGitRefRequiresReplace(platformHubPolicyGitRefWarning)).
+				Description("The branch of the Platform Hub repository to write the policy to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings. Changing it to another branch replaces the resource: Terraform deletes it from the old branch and creates it on the new one. Writing the same branch another way, such as `main` and `refs/heads/main`, does not.").
 				Build(),
 			"slug": util.ResourceString().
 				Required().

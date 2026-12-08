@@ -52,7 +52,7 @@ resource "octopusdeploy_platform_hub_policy" "example" {
 ### Required
 
 - `conditions_rego` (String) The Rego that decides whether a deployment or runbook run in scope complies with the policy.
-- `git_ref` (String) The branch of the Platform Hub repository to write the policy to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings.
+- `git_ref` (String) The branch of the Platform Hub repository to write the policy to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings. Changing it to another branch replaces the resource: Terraform deletes it from the old branch and creates it on the new one. Writing the same branch another way, such as `main` and `refs/heads/main`, does not.
 - `name` (String) The name of this policy.
 - `scope_rego` (String) The Rego that decides which deployments and runbook runs the policy applies to.
 - `slug` (String) The unique slug of this policy, also its file name. It must start with a letter and contain only letters, digits and underscores, and the Rego in `scope_rego` and `conditions_rego` must use it as the package name.

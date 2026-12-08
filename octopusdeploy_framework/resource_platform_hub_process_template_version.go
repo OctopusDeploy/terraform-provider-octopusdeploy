@@ -89,7 +89,9 @@ func (r *platformHubProcessTemplateVersionResource) Read(ctx context.Context, re
 
 	version, err := findPlatformHubProcessTemplateVersion(r.Client, state.Slug.ValueString(), state.Version.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading Platform Hub process template version", err.Error())
+		if !platformHubReadNotFound(ctx, resp, err, fmt.Sprintf("Version %s of process template %q", state.Version.ValueString(), state.Slug.ValueString())) {
+			resp.Diagnostics.AddError("Error reading Platform Hub process template version", err.Error())
+		}
 		return
 	}
 	if version == nil {
@@ -102,7 +104,7 @@ func (r *platformHubProcessTemplateVersionResource) Read(ctx context.Context, re
 }
 
 func (r *platformHubProcessTemplateVersionResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	// Every configurable attribute requires replacement, so there is nothing to change in place.
+	// Every other change replaces the version, so only git_ref written another way for the same branch gets here: there is nothing to publish.
 	var plan schemas.PlatformHubProcessTemplateVersionModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
@@ -166,7 +168,7 @@ func setPlatformHubProcessTemplateVersion(model *schemas.PlatformHubProcessTempl
 	if model.GitRef.IsNull() || !platformHubGitRefsEqual(model.GitRef.ValueString(), version.GitRef) {
 		model.GitRef = types.StringValue(version.GitRef)
 	}
-	model.ID = types.StringValue(fmt.Sprintf("%s:%s:%s", model.GitRef.ValueString(), model.Slug.ValueString(), model.Version.ValueString()))
+	model.ID = types.StringValue(platformHubGitID(model.GitRef.ValueString(), model.Slug.ValueString(), model.Version.ValueString()))
 	model.IsPreRelease = types.BoolValue(version.IsPreRelease)
 	model.VersionID = types.StringValue(version.ID)
 	model.GitCommit = types.StringValue(version.GitCommit)

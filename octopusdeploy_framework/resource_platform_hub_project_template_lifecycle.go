@@ -100,6 +100,8 @@ func (r *platformHubProjectTemplateLifecycleResource) Update(ctx context.Context
 	plan.Slug = state.Slug
 	unchanged := plan
 	unchanged.ChangeDescription = state.ChangeDescription
+	// Another branch replaces the resource, so git_ref can only differ here in how the same branch is written.
+	unchanged.GitRef = state.GitRef
 	unchanged.ID = state.ID
 	if reflect.DeepEqual(unchanged, state) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -186,7 +188,7 @@ func setPlatformHubProjectTemplateLifecycle(model *schemas.PlatformHubProjectTem
 		model.GitRef = types.StringValue(lifecycle.GitRef)
 	}
 	model.Slug = types.StringValue(lifecycle.Slug)
-	model.ID = types.StringValue(fmt.Sprintf("%s:%s:%s", model.GitRef.ValueString(), model.TemplateSlug.ValueString(), lifecycle.Slug))
+	model.ID = types.StringValue(platformHubGitID(model.GitRef.ValueString(), model.TemplateSlug.ValueString(), lifecycle.Slug))
 	model.Name = types.StringValue(lifecycle.Name)
 	model.Description = types.StringValue(lifecycle.Description)
 

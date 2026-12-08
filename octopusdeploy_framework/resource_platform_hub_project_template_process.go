@@ -87,7 +87,7 @@ func (r *platformHubProjectTemplateProcessResource) Read(ctx context.Context, re
 		return
 	}
 
-	state.ID = types.StringValue(platformHubPolicyID(state.GitRef.ValueString(), state.TemplateSlug.ValueString()))
+	state.ID = types.StringValue(platformHubGitID(state.GitRef.ValueString(), state.TemplateSlug.ValueString()))
 	elements, diags := platformHubProjectTemplateElementsToModel(process.Steps, state.Elements)
 	resp.Diagnostics.Append(diags...)
 	state.Elements = elements
@@ -105,6 +105,8 @@ func (r *platformHubProjectTemplateProcessResource) Update(ctx context.Context, 
 	// A change to change_description alone has nothing to commit.
 	unchanged := plan
 	unchanged.ChangeDescription = state.ChangeDescription
+	// Another branch replaces the resource, so git_ref can only differ here in how the same branch is written.
+	unchanged.GitRef = state.GitRef
 	unchanged.ID = state.ID
 	if reflect.DeepEqual(unchanged, state) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -155,7 +157,7 @@ func (r *platformHubProjectTemplateProcessResource) write(ctx context.Context, p
 		return diags
 	}
 
-	plan.ID = types.StringValue(platformHubPolicyID(gitRef, plan.TemplateSlug.ValueString()))
+	plan.ID = types.StringValue(platformHubGitID(gitRef, plan.TemplateSlug.ValueString()))
 	models, modelDiags := platformHubProjectTemplateElementsToModel(process.Steps, plan.Elements)
 	diags.Append(modelDiags...)
 	plan.Elements = models

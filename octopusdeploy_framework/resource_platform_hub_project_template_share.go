@@ -87,7 +87,9 @@ func (r *platformHubProjectTemplateShareResource) Read(ctx context.Context, req 
 
 	sharing, err := platformhubprojecttemplates.GetSharingConfiguration(r.Client, state.Slug.ValueString())
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading the sharing of Platform Hub project template", err.Error())
+		if !platformHubReadNotFound(ctx, resp, err, fmt.Sprintf("Project template %q", state.Slug.ValueString())) {
+			resp.Diagnostics.AddError("Error reading the sharing of Platform Hub project template", err.Error())
+		}
 		return
 	}
 

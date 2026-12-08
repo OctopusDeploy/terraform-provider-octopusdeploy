@@ -71,7 +71,7 @@ func (r *platformHubProcessTemplateResource) Create(ctx context.Context, req res
 	}
 
 	plan.Slug = types.StringValue(created.Slug)
-	plan.ID = types.StringValue(platformHubPolicyID(gitRef, created.Slug))
+	plan.ID = types.StringValue(platformHubGitID(gitRef, created.Slug))
 
 	// The server creates templates without steps, parameters or an icon, so they are a second commit.
 	result := created
@@ -114,7 +114,7 @@ func (r *platformHubProcessTemplateResource) Read(ctx context.Context, req resou
 	}
 
 	prior := state
-	state.ID = types.StringValue(platformHubPolicyID(state.GitRef.ValueString(), state.Slug.ValueString()))
+	state.ID = types.StringValue(platformHubGitID(state.GitRef.ValueString(), state.Slug.ValueString()))
 	// Imported templates and state from before delete_all_versions have no value.
 	if state.DeleteAllVersions.IsNull() {
 		state.DeleteAllVersions = types.BoolValue(false)
@@ -132,11 +132,13 @@ func (r *platformHubProcessTemplateResource) Update(ctx context.Context, req res
 	}
 
 	plan.Slug = state.Slug
-	plan.ID = types.StringValue(platformHubPolicyID(plan.GitRef.ValueString(), state.Slug.ValueString()))
+	plan.ID = types.StringValue(platformHubGitID(plan.GitRef.ValueString(), state.Slug.ValueString()))
 
 	// A change to change_description or delete_all_versions alone has nothing to commit.
 	unchanged := plan
 	unchanged.ChangeDescription = state.ChangeDescription
+	// Another branch replaces the resource, so git_ref can only differ here in how the same branch is written.
+	unchanged.GitRef = state.GitRef
 	unchanged.DeleteAllVersions = state.DeleteAllVersions
 	if reflect.DeepEqual(unchanged, state) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/platformhubprocesstemplates"
@@ -104,7 +103,7 @@ func (r *platformHubProjectTemplateResource) Create(ctx context.Context, req res
 	}
 
 	plan.Slug = types.StringValue(created.Slug)
-	plan.ID = types.StringValue(platformHubPolicyID(gitRef, created.Slug))
+	plan.ID = types.StringValue(platformHubGitID(gitRef, created.Slug))
 
 	// The server creates templates with its own tenanted mode, persistence and lifecycle, so those are a second commit.
 	result := created
@@ -139,7 +138,7 @@ func (r *platformHubProjectTemplateResource) Read(ctx context.Context, req resou
 		return
 	}
 
-	state.ID = types.StringValue(platformHubPolicyID(state.GitRef.ValueString(), state.Slug.ValueString()))
+	state.ID = types.StringValue(platformHubGitID(state.GitRef.ValueString(), state.Slug.ValueString()))
 	setPlatformHubProjectTemplate(&state, projectTemplate)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -153,11 +152,13 @@ func (r *platformHubProjectTemplateResource) Update(ctx context.Context, req res
 	}
 
 	plan.Slug = state.Slug
-	plan.ID = types.StringValue(platformHubPolicyID(plan.GitRef.ValueString(), state.Slug.ValueString()))
+	plan.ID = types.StringValue(platformHubGitID(plan.GitRef.ValueString(), state.Slug.ValueString()))
 
 	// A change to change_description alone has nothing to commit.
 	unchanged := plan
 	unchanged.ChangeDescription = state.ChangeDescription
+	// Another branch replaces the resource, so git_ref can only differ here in how the same branch is written.
+	unchanged.GitRef = state.GitRef
 	if platformHubProjectTemplateModelsEqual(unchanged, state) {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 		return
@@ -281,41 +282,4 @@ func platformHubIconToModel(icon *platformhubprocesstemplates.Icon) *schemas.Pla
 		return nil
 	}
 	return &schemas.PlatformHubProcessTemplateIconModel{ID: types.StringValue(icon.ID), Color: types.StringValue(icon.Color)}
-}
-
-// splitPlatformHubImportID splits an import ID of the form <a>:<b>[:<c>] into exactly count non-empty parts.
-func splitPlatformHubImportID(id string, count int) ([]string, bool) {
-	parts := strings.Split(id, ":")
-	if len(parts) != count {
-		return nil, false
-	}
-	for _, part := range parts {
-		if part == "" {
-			return nil, false
-		}
-	}
-	return parts, true
-}
-
-// platformHubReadNotFound removes the resource from state, with a warning, when err says it is gone.
-func platformHubReadNotFound(ctx context.Context, resp *resource.ReadResponse, err error, what string) bool {
-	if isNotFound(err) {
-		resp.Diagnostics.AddWarning(what+" not found", fmt.Sprintf("%s was not found, so it is removed from Terraform state and will be created again.", what))
-		resp.State.RemoveResource(ctx)
-		return true
-	}
-	return false
-}
-
-// platformHubBranchLocks serialises the commits this provider makes to a Platform Hub branch: the parts of a project
-// template, process templates and policies. Terraform applies resources in parallel, and Octopus fails a commit that
-// races another commit to the same branch ("cannot lock ref").
-var platformHubBranchLocks sync.Map
-
-// lockPlatformHubBranch locks a branch for a commit and returns the function that unlocks it.
-func lockPlatformHubBranch(gitRef string) func() {
-	value, _ := platformHubBranchLocks.LoadOrStore(strings.TrimPrefix(gitRef, "refs/heads/"), &sync.Mutex{})
-	mutex := value.(*sync.Mutex)
-	mutex.Lock()
-	return mutex.Unlock
 }

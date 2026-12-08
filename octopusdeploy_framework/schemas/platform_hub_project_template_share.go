@@ -34,7 +34,7 @@ func (p PlatformHubProjectTemplateShareSchema) GetResourceSchema() resourceSchem
 			"id": util.ResourceString().
 				Computed().
 				PlanModifiers(stringplanmodifier.UseStateForUnknown()).
-				Description("The ID of this resource, the template slug.").
+				Description("The ID of this resource, the template slug. Sharing applies to the template on every branch, so the ID has no branch. Import it with `<git_ref>:<slug>`, because `git_ref` is required.").
 				Build(),
 			"git_ref": util.ResourceString().
 				Required().

@@ -44,7 +44,7 @@ func (p PlatformHubProjectTemplateVersionSchema) GetResourceSchema() resourceSch
 			"git_ref": util.ResourceString().
 				Required().
 				Validators(stringvalidator.LengthAtLeast(1)).
-				PlanModifiers(stringplanmodifier.RequiresReplace()).
+				PlanModifiers(platformHubGitRefRequiresReplace(platformHubVersionGitRefWarning)).
 				Description("The branch or tag of the Platform Hub repository to publish the template from, such as `main` or `refs/heads/main`.").
 				Build(),
 			"slug": util.ResourceString().

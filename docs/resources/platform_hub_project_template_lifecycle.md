@@ -33,7 +33,7 @@ resource "octopusdeploy_platform_hub_project_template_lifecycle" "example" {
 
 ### Required
 
-- `git_ref` (String) The branch of the Platform Hub repository to write the lifecycle to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings.
+- `git_ref` (String) The branch of the Platform Hub repository to write the lifecycle to and read it from, such as `main` or `refs/heads/main`. The branch must exist and must not be protected in the Platform Hub version control settings. Changing it to another branch replaces the resource: Terraform deletes it from the old branch and creates it on the new one. Writing the same branch another way, such as `main` and `refs/heads/main`, does not.
 - `name` (String) The name of the lifecycle.
 - `template_slug` (String) The slug of the project template, usually `octopusdeploy_platform_hub_project_template.<name>.slug`.
 

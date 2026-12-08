@@ -74,7 +74,7 @@ func (r *platformHubPolicyResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	plan.ID = types.StringValue(platformHubPolicyID(plan.GitRef.ValueString(), plan.Slug.ValueString()))
+	plan.ID = types.StringValue(platformHubGitID(plan.GitRef.ValueString(), plan.Slug.ValueString()))
 	setPlatformHubPolicy(&plan, created)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
@@ -94,7 +94,7 @@ func (r *platformHubPolicyResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	state.ID = types.StringValue(platformHubPolicyID(state.GitRef.ValueString(), state.Slug.ValueString()))
+	state.ID = types.StringValue(platformHubGitID(state.GitRef.ValueString(), state.Slug.ValueString()))
 	setPlatformHubPolicy(&state, policy)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -188,25 +188,4 @@ func platformHubPolicyContentEqual(a, b schemas.PlatformHubPolicyModel) bool {
 		a.ConditionsRego.Equal(b.ConditionsRego) &&
 		a.ViolationAction.Equal(b.ViolationAction) &&
 		a.ViolationReason.Equal(b.ViolationReason)
-}
-
-func platformHubPolicyID(gitRef, slug string) string {
-	return gitRef + ":" + slug
-}
-
-// platformHubGitWriteError explains a failed commit to the Platform Hub repository. The server's message for a
-// protected branch does not say which setting protects it.
-func platformHubGitWriteError(gitRef string, err error) string {
-	message := err.Error()
-	if strings.Contains(strings.ToLower(message), "protected branch") {
-		return fmt.Sprintf("Branch %q is protected by the Platform Hub version control settings (protected default branch, "+
-			"or a protected branch name pattern: ProtectedDefaultBranch and ProtectedBranchNamePatterns in the API), so Octopus "+
-			"will not commit to it. Set git_ref to an unprotected branch and merge it in Git, or change those settings.\n\n%s", gitRef, message)
-	}
-	return message
-}
-
-// platformHubGitRefsEqual compares Git references written as a branch name or in full (main and refs/heads/main).
-func platformHubGitRefsEqual(a, b string) bool {
-	return strings.TrimPrefix(a, "refs/heads/") == strings.TrimPrefix(b, "refs/heads/")
 }
