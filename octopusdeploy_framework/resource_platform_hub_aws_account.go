@@ -64,7 +64,11 @@ func (a *platformHubAwsAccountResource) Create(ctx context.Context, req resource
 		return
 	}
 
-	setPlatformHubAwsAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubAwsAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub AWS account created", map[string]interface{}{
 		"id":          plan.ID.ValueString(),
@@ -94,7 +98,11 @@ func (a *platformHubAwsAccountResource) Read(ctx context.Context, req resource.R
 		return
 	}
 
-	setPlatformHubAwsAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubAwsAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -121,7 +129,11 @@ func (a *platformHubAwsAccountResource) Update(ctx context.Context, req resource
 		return
 	}
 
-	setPlatformHubAwsAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubAwsAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAwsAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAwsAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

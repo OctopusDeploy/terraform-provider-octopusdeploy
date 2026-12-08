@@ -18,7 +18,7 @@ func (m OCIRegistryFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"id":       GetIdResourceSchema(),
 			"name":     GetNameResourceSchema(true),
 			"password": GetPasswordResourceSchema(false),
-			"space_id": GetSpaceIdResourceSchema(ociRegistryFeedDescription),
+			"space_id": GetFeedSpaceIdResourceSchema(ociRegistryFeedDescription),
 			"username": GetUsernameResourceSchema(false),
 		},
 	}

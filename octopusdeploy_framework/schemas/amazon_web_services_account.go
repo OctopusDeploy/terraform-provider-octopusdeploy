@@ -52,7 +52,7 @@ func (a AmazonWebServicesAccountSchema) GetResourceSchema() resourceSchema.Schem
 				Sensitive:   true,
 				Required:    true,
 			},
-			"space_id": GetSpaceIdResourceSchema(AmazonWebServicesAccountResourceDescription),
+			"space_id": GetSpaceIdRequiresReplaceResourceSchema(AmazonWebServicesAccountResourceDescription),
 			"tenanted_deployment_participation": resourceSchema.StringAttribute{
 				Description: "The tenanted deployment mode of the resource. Valid account types are `Untenanted`, `TenantedOrUntenanted`, or `Tenanted`.",
 				Optional:    true,

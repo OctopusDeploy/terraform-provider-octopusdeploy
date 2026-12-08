@@ -29,7 +29,7 @@ func (n NugetFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(nugetFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(nugetFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 		},
 		Description: "This resource manages a Nuget feed in Octopus Deploy.",

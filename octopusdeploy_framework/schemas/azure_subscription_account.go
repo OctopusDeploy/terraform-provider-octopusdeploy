@@ -79,7 +79,7 @@ func (a AzureSubscriptionAccountSchema) GetResourceSchema() resourceSchema.Schem
 				},
 			},
 			"name":     GetNameResourceSchema(true),
-			"space_id": GetSpaceIdResourceSchema(AzureSubscriptionAccountDescription),
+			"space_id": GetSpaceIdRequiresReplaceResourceSchema(AzureSubscriptionAccountDescription),
 			"storage_endpoint_suffix": resourceSchema.StringAttribute{
 				Description: "The storage endpoint suffix associated with this Azure subscription account.",
 				Optional:    true,

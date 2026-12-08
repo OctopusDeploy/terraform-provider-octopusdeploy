@@ -25,7 +25,7 @@ func (d DockerContainerRegistryFeedSchema) GetResourceSchema() resourceSchema.Sc
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(dockerContainerRegistryFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(dockerContainerRegistryFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 			"registry_path": resourceSchema.StringAttribute{
 				Optional: true,
@@ -72,4 +72,13 @@ func DownloadRetryBackoffSecondsOrDefault(downloadRetryBackoffSeconds int) int {
 		return 10
 	}
 	return downloadRetryBackoffSeconds
+}
+
+// DownloadRetryBackoffSecondsOrCurrent is DownloadRetryBackoffSecondsOrDefault, except that it keeps zero when the
+// current value is zero, since zero is a valid backoff that newer servers store and return.
+func DownloadRetryBackoffSecondsOrCurrent(downloadRetryBackoffSeconds int, current types.Int64) int {
+	if downloadRetryBackoffSeconds == 0 && !current.IsNull() && !current.IsUnknown() && current.ValueInt64() == 0 {
+		return 0
+	}
+	return DownloadRetryBackoffSecondsOrDefault(downloadRetryBackoffSeconds)
 }

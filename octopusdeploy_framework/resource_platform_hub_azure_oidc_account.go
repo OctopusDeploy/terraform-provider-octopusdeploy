@@ -64,7 +64,11 @@ func (a *platformHubAzureOidcAccountResource) Create(ctx context.Context, req re
 		return
 	}
 
-	setPlatformHubAzureOidcAccount(ctx, &plan, createdAccount.(*platformhubaccounts.PlatformHubAzureOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureOidcAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureOidcAccount(ctx, &plan, typedAccount)
 
 	tflog.Debug(ctx, "Platform Hub Azure OIDC account created", map[string]interface{}{
 		"id":   plan.ID.ValueString(),
@@ -93,7 +97,11 @@ func (a *platformHubAzureOidcAccountResource) Read(ctx context.Context, req reso
 		return
 	}
 
-	setPlatformHubAzureOidcAccount(ctx, &state, account.(*platformhubaccounts.PlatformHubAzureOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureOidcAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureOidcAccount(ctx, &state, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -120,7 +128,11 @@ func (a *platformHubAzureOidcAccountResource) Update(ctx context.Context, req re
 		return
 	}
 
-	setPlatformHubAzureOidcAccount(ctx, &plan, updatedAccount.(*platformhubaccounts.PlatformHubAzureOidcAccount))
+	typedAccount, ok := platformHubAccountAs[*platformhubaccounts.PlatformHubAzureOidcAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	setPlatformHubAzureOidcAccount(ctx, &plan, typedAccount)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
 

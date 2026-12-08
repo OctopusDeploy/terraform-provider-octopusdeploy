@@ -47,6 +47,7 @@ func (r *azureContainerRegistryFeedTypeResource) Create(ctx context.Context, req
 
 	azureContainerRegistryFeed, err := createContainerRegistryFeedResourceFromAzureData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *azureContainerRegistryFeedTypeResource) Create(ctx context.Context, req
 		return
 	}
 
-	updateDataFromAzureContainerRegistryFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.AzureContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.AzureContainerRegistry](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAzureContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Azure Container Registry feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -85,14 +90,17 @@ func (r *azureContainerRegistryFeedTypeResource) Read(ctx context.Context, req r
 	if feed.GetFeedType() == "Docker" {
 		resp.Diagnostics.AddWarning("This resource will be updated from a Docker Feed to an ACR feed on it's next update", "This Azure Container Registry feed has been created as a docker container. This issue was resolved with https://github.com/OctopusDeploy/terraform-provider-octopusdeploy/issues/39. On the next update this resource will be updated to an Azure Container Registry feed type.")
 		dockerFeed := feed.(*feeds.DockerContainerRegistry)
-		updateDataFromDockerContainerRegistryFeedForACR(data, data.SpaceID.ValueString(), dockerFeed)
+		updateDataFromDockerContainerRegistryFeedForACR(data, feedSpaceID(dockerFeed, data.SpaceID.ValueString()), dockerFeed)
 		tflog.Info(ctx, fmt.Sprintf("Azure Container Registry feed read (%s)", dockerFeed.GetID()))
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
 
-	azureContainerRegistry := feed.(*feeds.AzureContainerRegistry)
-	updateDataFromAzureContainerRegistryFeed(data, data.SpaceID.ValueString(), azureContainerRegistry)
+	azureContainerRegistry, ok := feedAs[*feeds.AzureContainerRegistry](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAzureContainerRegistryFeed(data, feedSpaceID(azureContainerRegistry, data.SpaceID.ValueString()), azureContainerRegistry)
 
 	tflog.Info(ctx, fmt.Sprintf("Azure Container Registry feed read (%s)", azureContainerRegistry.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -116,11 +124,11 @@ func (r *azureContainerRegistryFeedTypeResource) Update(ctx context.Context, req
 	}
 
 	feed, err := createContainerRegistryFeedResourceFromAzureData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load Azure Container Registry feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating Azure Container Registry feed (%s)", data.ID))
 
@@ -130,7 +138,11 @@ func (r *azureContainerRegistryFeedTypeResource) Update(ctx context.Context, req
 		return
 	}
 
-	updateDataFromAzureContainerRegistryFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.AzureContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.AzureContainerRegistry](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAzureContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Azure Container Registry feed updated (%s)", data.ID))
 
@@ -198,7 +210,7 @@ func createContainerRegistryFeedResourceFromAzureData(data *schemas.AzureContain
 
 func updateDataFromAzureContainerRegistryFeed(data *schemas.AzureContainerRegistryFeedTypeResourceModel, spaceId string, feed *feeds.AzureContainerRegistry) {
 	data.DownloadAttempts = types.Int64Value(int64(schemas.DownloadAttemptsOrDefault(feed.DownloadAttempts)))
-	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrDefault(feed.DownloadRetryBackoffSeconds)))
+	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrCurrent(feed.DownloadRetryBackoffSeconds, data.DownloadRetryBackoffSeconds)))
 	data.FeedUri = types.StringValue(feed.FeedURI)
 	data.Name = types.StringValue(feed.Name)
 	data.SpaceID = types.StringValue(spaceId)
@@ -229,7 +241,7 @@ func updateDataFromAzureContainerRegistryFeed(data *schemas.AzureContainerRegist
 // // This is a workaround since the old provider/server saved acr registries as docker registries
 func updateDataFromDockerContainerRegistryFeedForACR(data *schemas.AzureContainerRegistryFeedTypeResourceModel, spaceId string, feed *feeds.DockerContainerRegistry) {
 	data.DownloadAttempts = types.Int64Value(int64(schemas.DownloadAttemptsOrDefault(feed.DownloadAttempts)))
-	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrDefault(feed.DownloadRetryBackoffSeconds)))
+	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrCurrent(feed.DownloadRetryBackoffSeconds, data.DownloadRetryBackoffSeconds)))
 	data.FeedUri = types.StringValue(feed.FeedURI)
 	data.Name = types.StringValue(feed.Name)
 	data.SpaceID = types.StringValue(spaceId)
@@ -253,12 +265,11 @@ func updateDataFromDockerContainerRegistryFeedForACR(data *schemas.AzureContaine
 // has been updated first.
 func ensureFeedIsAzureContainerRegistry(ctx context.Context, data *schemas.AzureContainerRegistryFeedTypeResourceModel, client *client.Client, resp *resource.UpdateResponse) error {
 	currentFeed, err := feeds.GetByID(client, data.SpaceID.ValueString(), data.ID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("unable to load Azure Container Registry feed", err.Error())
+		return err
+	}
 	if currentFeed.GetFeedType() == "Docker" {
-		if err != nil {
-			resp.Diagnostics.AddError("unable to load Azure Container Registry feed", err.Error())
-			return err
-		}
-
 		newAcrFeed, err := feeds.NewAzureContainerRegistry(
 			currentFeed.GetName(),
 			currentFeed.GetUsername(),

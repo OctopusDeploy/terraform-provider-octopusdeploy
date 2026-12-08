@@ -50,7 +50,7 @@ func (a AwsElasticContainerRegistrySchema) GetResourceSchema() resourceSchema.Sc
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"space_id": GetSpaceIdResourceSchema(awsElasticContainerRegistryFeedDescription),
+			"space_id": GetFeedSpaceIdResourceSchema(awsElasticContainerRegistryFeedDescription),
 			"oidc_authentication": resourceSchema.SingleNestedAttribute{
 				Optional: true,
 				Attributes: map[string]resourceSchema.Attribute{

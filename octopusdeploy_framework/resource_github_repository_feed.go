@@ -47,6 +47,7 @@ func (r *githubRepositoryFeedTypeResource) Create(ctx context.Context, req resou
 
 	githubRepositoryFeed, err := createGitHubRepositoryResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *githubRepositoryFeedTypeResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	updateDataFromGitHubRepositoryFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.GitHubRepositoryFeed))
+	typedFeed, ok := feedAs[*feeds.GitHubRepositoryFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGitHubRepositoryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	data.ID = types.StringValue(createdFeed.GetID())
 
@@ -85,8 +90,11 @@ func (r *githubRepositoryFeedTypeResource) Read(ctx context.Context, req resourc
 		return
 	}
 
-	githubRepositoryFeed := feed.(*feeds.GitHubRepositoryFeed)
-	updateDataFromGitHubRepositoryFeed(data, data.SpaceID.ValueString(), githubRepositoryFeed)
+	githubRepositoryFeed, ok := feedAs[*feeds.GitHubRepositoryFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGitHubRepositoryFeed(data, feedSpaceID(githubRepositoryFeed, data.SpaceID.ValueString()), githubRepositoryFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GitHub Repository feed read (%s)", githubRepositoryFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -103,11 +111,11 @@ func (r *githubRepositoryFeedTypeResource) Update(ctx context.Context, req resou
 	tflog.Debug(ctx, fmt.Sprintf("updating github repository feed '%s'", data.ID.ValueString()))
 
 	feed, err := createGitHubRepositoryResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load github repository feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating GitHub Repository feed (%s)", data.ID))
 
@@ -118,7 +126,11 @@ func (r *githubRepositoryFeedTypeResource) Update(ctx context.Context, req resou
 		return
 	}
 
-	updateDataFromGitHubRepositoryFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.GitHubRepositoryFeed))
+	typedFeed, ok := feedAs[*feeds.GitHubRepositoryFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGitHubRepositoryFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GitHub Repository feed updated (%s)", data.ID))
 

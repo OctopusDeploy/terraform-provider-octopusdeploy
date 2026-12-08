@@ -47,6 +47,7 @@ func (r *npmFeedTypeResource) Create(ctx context.Context, req resource.CreateReq
 
 	npmFeed, err := createNpmResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *npmFeedTypeResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	updateDataFromNpmFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.NpmFeed))
+	typedFeed, ok := feedAs[*feeds.NpmFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNpmFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("NPM feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -83,8 +88,11 @@ func (r *npmFeedTypeResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	npmFeed := feed.(*feeds.NpmFeed)
-	updateDataFromNpmFeed(data, data.SpaceID.ValueString(), npmFeed)
+	npmFeed, ok := feedAs[*feeds.NpmFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNpmFeed(data, feedSpaceID(npmFeed, data.SpaceID.ValueString()), npmFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("NPM feed read (%s)", npmFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -101,11 +109,11 @@ func (r *npmFeedTypeResource) Update(ctx context.Context, req resource.UpdateReq
 	tflog.Debug(ctx, fmt.Sprintf("updating npm feed '%s'", data.ID.ValueString()))
 
 	feed, err := createNpmResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load npm feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating NPM feed (%s)", data.ID))
 
@@ -116,7 +124,11 @@ func (r *npmFeedTypeResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	updateDataFromNpmFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.NpmFeed))
+	typedFeed, ok := feedAs[*feeds.NpmFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNpmFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("NPM feed updated (%s)", data.ID))
 

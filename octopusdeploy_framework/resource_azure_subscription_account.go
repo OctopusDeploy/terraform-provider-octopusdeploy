@@ -54,7 +54,11 @@ func (r *azureSubscriptionAccountResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	state := mapAzureSubscriptionAccountResourceToState(ctx, createdAccount.(*accounts.AzureSubscriptionAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureSubscriptionAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := mapAzureSubscriptionAccountResourceToState(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -73,7 +77,11 @@ func (r *azureSubscriptionAccountResource) Read(ctx context.Context, req resourc
 		return
 	}
 
-	newState := mapAzureSubscriptionAccountResourceToState(ctx, account.(*accounts.AzureSubscriptionAccount), state)
+	typedAccount, ok := accountAs[*accounts.AzureSubscriptionAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := mapAzureSubscriptionAccountResourceToState(ctx, typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 
 }
@@ -92,7 +100,11 @@ func (r *azureSubscriptionAccountResource) Update(ctx context.Context, req resou
 		return
 	}
 
-	state := mapAzureSubscriptionAccountResourceToState(ctx, updatedAccount.(*accounts.AzureSubscriptionAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AzureSubscriptionAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := mapAzureSubscriptionAccountResourceToState(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 
 }
@@ -162,7 +174,7 @@ func mapAzureSubscriptionAccountResourceToState(ctx context.Context, account *ac
 	}
 
 	model.Name = types.StringValue(account.GetName())
-	model.SubscriptionID = types.StringValue(account.SubscriptionID.String())
+	model.SubscriptionID = flattenAccountUUID(account.SubscriptionID, model.SubscriptionID)
 	model.SpaceID = types.StringValue(account.GetSpaceID())
 
 	var storageEndpointSuffix = types.StringValue(account.StorageEndpointSuffix)

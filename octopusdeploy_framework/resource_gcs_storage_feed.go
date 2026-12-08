@@ -45,6 +45,7 @@ func (r *gcsStorageFeedTypeResource) Create(ctx context.Context, req resource.Cr
 
 	gcsStorageFeed, err := createGcsStorageResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -57,7 +58,11 @@ func (r *gcsStorageFeedTypeResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	updateDataFromGcsStorageFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.GcsStorageFeed))
+	typedFeed, ok := feedAs[*feeds.GcsStorageFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGcsStorageFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GCS feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -81,8 +86,11 @@ func (r *gcsStorageFeedTypeResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	gcsStorageFeed := feed.(*feeds.GcsStorageFeed)
-	updateDataFromGcsStorageFeed(data, data.SpaceID.ValueString(), gcsStorageFeed)
+	gcsStorageFeed, ok := feedAs[*feeds.GcsStorageFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGcsStorageFeed(data, feedSpaceID(gcsStorageFeed, data.SpaceID.ValueString()), gcsStorageFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GCS feed read (%s)", gcsStorageFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -99,11 +107,11 @@ func (r *gcsStorageFeedTypeResource) Update(ctx context.Context, req resource.Up
 	tflog.Debug(ctx, fmt.Sprintf("updating GCS feed '%s'", data.ID.ValueString()))
 
 	feed, err := createGcsStorageResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load GCS feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating GCS feed (%s)", data.ID))
 
@@ -114,7 +122,11 @@ func (r *gcsStorageFeedTypeResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	updateDataFromGcsStorageFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.GcsStorageFeed))
+	typedFeed, ok := feedAs[*feeds.GcsStorageFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromGcsStorageFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("GCS feed updated (%s)", data.ID))
 

@@ -47,6 +47,7 @@ func (r *mavenFeedTypeResource) Create(ctx context.Context, req resource.CreateR
 
 	mavenFeed, err := createMavenResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *mavenFeedTypeResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	updateDataFromMavenFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.MavenFeed))
+	typedFeed, ok := feedAs[*feeds.MavenFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromMavenFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Maven feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -83,8 +88,11 @@ func (r *mavenFeedTypeResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	mavenFeed := feed.(*feeds.MavenFeed)
-	updateDataFromMavenFeed(data, data.SpaceID.ValueString(), mavenFeed)
+	mavenFeed, ok := feedAs[*feeds.MavenFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromMavenFeed(data, feedSpaceID(mavenFeed, data.SpaceID.ValueString()), mavenFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Maven feed read (%s)", mavenFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -101,11 +109,11 @@ func (r *mavenFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 	tflog.Debug(ctx, fmt.Sprintf("updating maven feed '%s'", data.ID.ValueString()))
 
 	feed, err := createMavenResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load maven feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating Maven feed (%s)", data.ID))
 
@@ -116,7 +124,11 @@ func (r *mavenFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	updateDataFromMavenFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.MavenFeed))
+	typedFeed, ok := feedAs[*feeds.MavenFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromMavenFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Maven feed updated (%s)", data.ID))
 

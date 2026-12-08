@@ -23,7 +23,7 @@ func (a ArtifactoryGenericFeedSchema) GetResourceSchema() resourceSchema.Schema 
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(artifactoryGenericFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(artifactoryGenericFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 			"repository": resourceSchema.StringAttribute{
 				Computed: false,

@@ -21,7 +21,7 @@ func (n NpmFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(npmFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(npmFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 		},
 	}

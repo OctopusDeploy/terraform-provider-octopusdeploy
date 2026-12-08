@@ -58,7 +58,11 @@ func (r *amazonWebServicesAccountResource) Create(ctx context.Context, req resou
 		return
 	}
 
-	state := flattenAmazonWebServicesAccount(ctx, createdAccount.(*accounts.AmazonWebServicesAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AmazonWebServicesAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAmazonWebServicesAccount(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -77,7 +81,11 @@ func (r *amazonWebServicesAccountResource) Read(ctx context.Context, req resourc
 		return
 	}
 
-	newState := flattenAmazonWebServicesAccount(ctx, account.(*accounts.AmazonWebServicesAccount), state)
+	typedAccount, ok := accountAs[*accounts.AmazonWebServicesAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenAmazonWebServicesAccount(ctx, typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 	return
 }
@@ -107,7 +115,11 @@ func (r *amazonWebServicesAccountResource) Update(ctx context.Context, req resou
 		return
 	}
 
-	state := flattenAmazonWebServicesAccount(ctx, updatedAccount.(*accounts.AmazonWebServicesAccount), plan)
+	typedAccount, ok := accountAs[*accounts.AmazonWebServicesAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenAmazonWebServicesAccount(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 	return
 }

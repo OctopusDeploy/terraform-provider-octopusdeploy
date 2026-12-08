@@ -40,7 +40,7 @@ func (a GenericOidcAccountSchema) GetResourceSchema() resourceSchema.Schema {
 			"space_id": util.ResourceString().
 				Optional().
 				Computed().
-				PlanModifiers(stringplanmodifier.UseStateForUnknown()).
+				PlanModifiers(stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()).
 				Description("The space ID associated with this resource.").
 				Build(),
 			"tenanted_deployment_participation": util.ResourceString().

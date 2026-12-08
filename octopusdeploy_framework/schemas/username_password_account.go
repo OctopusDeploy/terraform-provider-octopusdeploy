@@ -21,7 +21,7 @@ func (u UsernamePasswordAccountSchema) GetResourceSchema() schema.Schema {
 		Description: "This resource manages username-password accounts in Octopus Deploy.",
 		Attributes: map[string]schema.Attribute{
 			"id":                                GetIdResourceSchema(),
-			"space_id":                          util.ResourceString().Optional().Computed().PlanModifiers(stringplanmodifier.UseStateForUnknown()).Description("The space ID associated with this resource.").Build(),
+			"space_id":                          util.ResourceString().Optional().Computed().PlanModifiers(stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()).Description("The space ID associated with this resource.").Build(),
 			"name":                              util.ResourceString().Required().Description("The name of the username-password account.").Build(),
 			"description":                       util.ResourceString().Optional().Computed().PlanModifiers(stringplanmodifier.UseStateForUnknown()).Default("").Description("The description of this username/password account.").Build(),
 			"environments":                      util.ResourceList(types.StringType).Optional().Computed().Description("A list of environment IDs associated with this resource.").Build(),

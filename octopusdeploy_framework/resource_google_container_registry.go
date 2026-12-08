@@ -47,6 +47,7 @@ func (r *googleContainerRegistryFeedTypeResource) Create(ctx context.Context, re
 
 	googleContainerRegistryFeed, err := createContainerRegistryFeedResourceFromGoogleData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *googleContainerRegistryFeedTypeResource) Create(ctx context.Context, re
 		return
 	}
 
-	updateGoogleDataFromDockerContainerRegistryFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.GoogleContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.GoogleContainerRegistry](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateGoogleDataFromDockerContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Google Container Registry feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -85,14 +90,17 @@ func (r *googleContainerRegistryFeedTypeResource) Read(ctx context.Context, req 
 	if feed.GetFeedType() == "Docker" {
 		resp.Diagnostics.AddWarning("This resource will be updated from a Docker Feed to a GCR feed on it's next update", "This Google Container Registry feed has been created as a docker container. This issue was resolved with https://github.com/OctopusDeploy/terraform-provider-octopusdeploy/issues/39. On the next update this resource will be updated to an Google Container Registry feed type.")
 		dockerFeed := feed.(*feeds.DockerContainerRegistry)
-		updateDataFromDockerContainerRegistryFeedForGCR(data, data.SpaceID.ValueString(), dockerFeed)
+		updateDataFromDockerContainerRegistryFeedForGCR(data, feedSpaceID(dockerFeed, data.SpaceID.ValueString()), dockerFeed)
 		tflog.Info(ctx, fmt.Sprintf("Docker Container Registry feed read (%s)", dockerFeed.GetID()))
 		resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 		return
 	}
 
-	googleContainerRegistry := feed.(*feeds.GoogleContainerRegistry)
-	updateGoogleDataFromDockerContainerRegistryFeed(data, data.SpaceID.ValueString(), googleContainerRegistry)
+	googleContainerRegistry, ok := feedAs[*feeds.GoogleContainerRegistry](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateGoogleDataFromDockerContainerRegistryFeed(data, feedSpaceID(googleContainerRegistry, data.SpaceID.ValueString()), googleContainerRegistry)
 
 	tflog.Info(ctx, fmt.Sprintf("Google Container Registry feed read (%s)", googleContainerRegistry.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -117,11 +125,11 @@ func (r *googleContainerRegistryFeedTypeResource) Update(ctx context.Context, re
 	}
 
 	feed, err := createContainerRegistryFeedResourceFromGoogleData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load Google Container Registry feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating Google Container Registry feed (%s)", data.ID))
 
@@ -131,7 +139,11 @@ func (r *googleContainerRegistryFeedTypeResource) Update(ctx context.Context, re
 		return
 	}
 
-	updateGoogleDataFromDockerContainerRegistryFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.GoogleContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.GoogleContainerRegistry](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateGoogleDataFromDockerContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Google Container Registry feed updated (%s)", data.ID))
 
@@ -193,7 +205,7 @@ func createContainerRegistryFeedResourceFromGoogleData(data *schemas.GoogleConta
 
 func updateGoogleDataFromDockerContainerRegistryFeed(data *schemas.GoogleContainerRegistryFeedTypeResourceModel, spaceId string, feed *feeds.GoogleContainerRegistry) {
 	data.DownloadAttempts = types.Int64Value(int64(schemas.DownloadAttemptsOrDefault(feed.DownloadAttempts)))
-	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrDefault(feed.DownloadRetryBackoffSeconds)))
+	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrCurrent(feed.DownloadRetryBackoffSeconds, data.DownloadRetryBackoffSeconds)))
 	data.FeedUri = types.StringValue(feed.FeedURI)
 	data.Name = types.StringValue(feed.Name)
 	data.SpaceID = types.StringValue(spaceId)
@@ -221,7 +233,7 @@ func updateGoogleDataFromDockerContainerRegistryFeed(data *schemas.GoogleContain
 
 func updateDataFromDockerContainerRegistryFeedForGCR(data *schemas.GoogleContainerRegistryFeedTypeResourceModel, spaceId string, feed *feeds.DockerContainerRegistry) {
 	data.DownloadAttempts = types.Int64Value(int64(schemas.DownloadAttemptsOrDefault(feed.DownloadAttempts)))
-	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrDefault(feed.DownloadRetryBackoffSeconds)))
+	data.DownloadRetryBackoffSeconds = types.Int64Value(int64(schemas.DownloadRetryBackoffSecondsOrCurrent(feed.DownloadRetryBackoffSeconds, data.DownloadRetryBackoffSeconds)))
 	data.FeedUri = types.StringValue(feed.FeedURI)
 	data.Name = types.StringValue(feed.Name)
 	data.SpaceID = types.StringValue(spaceId)
@@ -245,12 +257,11 @@ func updateDataFromDockerContainerRegistryFeedForGCR(data *schemas.GoogleContain
 // has been updated first.
 func ensureFeedIsGCR(ctx context.Context, data *schemas.GoogleContainerRegistryFeedTypeResourceModel, client *client.Client, resp *resource.UpdateResponse) error {
 	currentFeed, err := feeds.GetByID(client, data.SpaceID.ValueString(), data.ID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("unable to load Google Container Registry feed", err.Error())
+		return err
+	}
 	if currentFeed.GetFeedType() == "Docker" {
-		if err != nil {
-			resp.Diagnostics.AddError("unable to load Google Container Registry feed", err.Error())
-			return err
-		}
-
 		newGcrFeed, err := feeds.NewGoogleContainerRegistry(
 			currentFeed.GetName(),
 			currentFeed.GetUsername(),

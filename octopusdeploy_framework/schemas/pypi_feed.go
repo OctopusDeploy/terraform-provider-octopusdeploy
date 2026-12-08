@@ -21,7 +21,7 @@ func (p PyPiFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(pyPiFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(pyPiFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 		},
 	}

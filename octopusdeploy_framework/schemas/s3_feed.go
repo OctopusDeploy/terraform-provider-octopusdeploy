@@ -18,7 +18,7 @@ func (m S3FeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"id":                      GetIdResourceSchema(),
 			"name":                    GetNameResourceSchema(true),
 			"password":                GetPasswordResourceSchema(false),
-			"space_id":                GetSpaceIdResourceSchema("AWS S3 Bucket Feed"),
+			"space_id":                GetFeedSpaceIdResourceSchema("AWS S3 Bucket Feed"),
 			"username":                GetUsernameResourceSchema(false),
 		},
 	}

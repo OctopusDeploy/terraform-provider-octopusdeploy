@@ -48,6 +48,7 @@ func (r *artifactoryGenericFeedTypeResource) Create(ctx context.Context, req res
 
 	artifactoryGenericFeed, err := createArtifactoryGenericResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -60,7 +61,11 @@ func (r *artifactoryGenericFeedTypeResource) Create(ctx context.Context, req res
 		return
 	}
 
-	updateDataFromArtifactoryGenericFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.ArtifactoryGenericFeed))
+	typedFeed, ok := feedAs[*feeds.ArtifactoryGenericFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromArtifactoryGenericFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("ArtifactoryGeneric feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -84,8 +89,11 @@ func (r *artifactoryGenericFeedTypeResource) Read(ctx context.Context, req resou
 		return
 	}
 
-	artifactoryGenericFeed := feed.(*feeds.ArtifactoryGenericFeed)
-	updateDataFromArtifactoryGenericFeed(data, data.SpaceID.ValueString(), artifactoryGenericFeed)
+	artifactoryGenericFeed, ok := feedAs[*feeds.ArtifactoryGenericFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromArtifactoryGenericFeed(data, feedSpaceID(artifactoryGenericFeed, data.SpaceID.ValueString()), artifactoryGenericFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("ArtifactoryGeneric feed read (%s)", artifactoryGenericFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -103,11 +111,11 @@ func (r *artifactoryGenericFeedTypeResource) Update(ctx context.Context, req res
 	tflog.Debug(ctx, fmt.Sprintf("updating artifactoryGeneric feed '%s'", data.ID.ValueString()))
 
 	feed, err := createArtifactoryGenericResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load artifactoryGeneric feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating ArtifactoryGeneric feed (%s)", data.ID))
 
@@ -118,7 +126,11 @@ func (r *artifactoryGenericFeedTypeResource) Update(ctx context.Context, req res
 		return
 	}
 
-	updateDataFromArtifactoryGenericFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.ArtifactoryGenericFeed))
+	typedFeed, ok := feedAs[*feeds.ArtifactoryGenericFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromArtifactoryGenericFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("ArtifactoryGeneric feed updated (%s)", data.ID))
 
