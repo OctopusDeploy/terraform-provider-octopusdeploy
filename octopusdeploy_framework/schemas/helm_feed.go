@@ -25,7 +25,7 @@ func (h HelmFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(helmFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(helmFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 		},
 	}

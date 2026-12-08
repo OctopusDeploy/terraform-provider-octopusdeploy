@@ -46,6 +46,7 @@ func (r *ociRegistryFeedTypeResource) Create(ctx context.Context, req resource.C
 
 	feed, err := createOCIRegistryResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -58,7 +59,11 @@ func (r *ociRegistryFeedTypeResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	updateDataFromOCIRegistryFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.OCIRegistryFeed))
+	typedFeed, ok := feedAs[*feeds.OCIRegistryFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromOCIRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("OCI Registry feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -82,8 +87,11 @@ func (r *ociRegistryFeedTypeResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	loadedFeed := feed.(*feeds.OCIRegistryFeed)
-	updateDataFromOCIRegistryFeed(data, data.SpaceID.ValueString(), loadedFeed)
+	loadedFeed, ok := feedAs[*feeds.OCIRegistryFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromOCIRegistryFeed(data, feedSpaceID(loadedFeed, data.SpaceID.ValueString()), loadedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("OCI Registry feed read (%s)", loadedFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -100,11 +108,11 @@ func (r *ociRegistryFeedTypeResource) Update(ctx context.Context, req resource.U
 	tflog.Debug(ctx, fmt.Sprintf("updating OCI Registry feed '%s'", data.ID.ValueString()))
 
 	feed, err := createOCIRegistryResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load OCI Registry feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating OCI Registry feed (%s)", data.ID))
 
@@ -115,7 +123,11 @@ func (r *ociRegistryFeedTypeResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	updateDataFromOCIRegistryFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.OCIRegistryFeed))
+	typedFeed, ok := feedAs[*feeds.OCIRegistryFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromOCIRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("OCI Registry feed updated (%s)", data.ID))
 

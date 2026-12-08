@@ -24,7 +24,7 @@ func (d AzureContainerRegistryFeedSchema) GetResourceSchema() resourceSchema.Sch
 			"id":                             GetIdResourceSchema(),
 			"name":                           GetNameResourceSchema(true),
 			"password":                       GetPasswordResourceSchema(false),
-			"space_id":                       GetSpaceIdResourceSchema("Azure container registry feed"),
+			"space_id":                       GetFeedSpaceIdResourceSchema("Azure container registry feed"),
 			"username":                       GetUsernameResourceSchema(false),
 			"registry_path": resourceSchema.StringAttribute{
 				Optional: true,

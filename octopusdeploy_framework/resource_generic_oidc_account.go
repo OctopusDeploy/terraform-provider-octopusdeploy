@@ -53,7 +53,11 @@ func (r *genericOidcAccountResource) Create(ctx context.Context, req resource.Cr
 		return
 	}
 
-	state := flattenGenericOidcAccountResource(ctx, createdAccount.(*accounts.GenericOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.GenericOIDCAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenGenericOidcAccountResource(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -72,7 +76,11 @@ func (r *genericOidcAccountResource) Read(ctx context.Context, req resource.Read
 		return
 	}
 
-	newState := flattenGenericOidcAccountResource(ctx, account.(*accounts.GenericOIDCAccount), state)
+	typedAccount, ok := accountAs[*accounts.GenericOIDCAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenGenericOidcAccountResource(ctx, typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 }
 
@@ -90,7 +98,11 @@ func (r *genericOidcAccountResource) Update(ctx context.Context, req resource.Up
 		return
 	}
 
-	state := flattenGenericOidcAccountResource(ctx, updatedAccount.(*accounts.GenericOIDCAccount), plan)
+	typedAccount, ok := accountAs[*accounts.GenericOIDCAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenGenericOidcAccountResource(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -138,7 +150,7 @@ func (r *genericOidcAccountResource) ImportState(ctx context.Context, req resour
 		Tenants:                         flattenStringList(genericOidcAccount.GetTenantIDs(), types.ListNull(types.StringType)),
 		TenantTags:                      flattenStringList(genericOidcAccount.TenantTags, types.ListNull(types.StringType)),
 		ExecutionSubjectKeys:            flattenStringList(genericOidcAccount.DeploymentSubjectKeys, types.ListNull(types.StringType)),
-		Audience:                        types.StringValue(genericOidcAccount.Audience),
+		Audience:                        flattenAccountOptionalString(genericOidcAccount.Audience, types.StringNull()),
 	}
 
 	if genericOidcAccount.CustomClaims != nil && len(genericOidcAccount.CustomClaims) > 0 {
@@ -183,8 +195,8 @@ func flattenGenericOidcAccountResource(ctx context.Context, account *accounts.Ge
 	model.Tenants = util.FlattenStringList(account.GetTenantIDs())
 	model.TenantTags = util.FlattenStringList(account.TenantTags)
 
-	model.ExecutionSubjectKeys = util.FlattenStringList(account.DeploymentSubjectKeys)
-	model.Audience = types.StringValue(account.Audience)
+	model.ExecutionSubjectKeys = flattenAccountStringList(account.DeploymentSubjectKeys, model.ExecutionSubjectKeys)
+	model.Audience = flattenAccountOptionalString(account.Audience, model.Audience)
 
 	if account.CustomClaims != nil && len(account.CustomClaims) > 0 {
 		customClaimsMapValue, _ := types.MapValue(types.StringType, util.ConvertMapStringToMapAttrValue(account.CustomClaims))

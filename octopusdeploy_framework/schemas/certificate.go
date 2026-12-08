@@ -159,10 +159,7 @@ func (c CertificateSchema) GetResourceSchema() resourceSchema.Schema {
 				Computed: true,
 				Optional: true,
 			},
-			"space_id": resourceSchema.StringAttribute{
-				Optional: true,
-				Computed: true,
-			},
+			"space_id": GetSpaceIdRequiresReplaceResourceSchema("certificate"),
 		},
 	}
 }

@@ -21,7 +21,7 @@ func (m MavenFeedSchema) GetResourceSchema() resourceSchema.Schema {
 			"name":                                 GetNameResourceSchema(true),
 			"package_acquisition_location_options": GetPackageAcquisitionLocationOptionsResourceSchema(),
 			"password":                             GetPasswordResourceSchema(false),
-			"space_id":                             GetSpaceIdResourceSchema(mavenFeedDescription),
+			"space_id":                             GetFeedSpaceIdResourceSchema(mavenFeedDescription),
 			"username":                             GetUsernameResourceSchema(false),
 		},
 	}

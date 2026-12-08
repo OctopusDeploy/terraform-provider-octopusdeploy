@@ -49,6 +49,7 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Create(ctx context.Context
 
 	awsElasticContainerRegistryFeed, err := createAwsElasticContainerRegistryResourceFromData(data, ctx)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -61,7 +62,11 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Create(ctx context.Context
 		return
 	}
 
-	updateDataFromAwsElasticContainerRegistryFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.AwsElasticContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.AwsElasticContainerRegistry](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAwsElasticContainerRegistryFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	data.ID = types.StringValue(createdFeed.GetID())
 
@@ -87,8 +92,11 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Read(ctx context.Context, 
 		return
 	}
 
-	awsElasticContainerRegistryFeed := feed.(*feeds.AwsElasticContainerRegistry)
-	updateDataFromAwsElasticContainerRegistryFeed(data, data.SpaceID.ValueString(), awsElasticContainerRegistryFeed)
+	awsElasticContainerRegistryFeed, ok := feedAs[*feeds.AwsElasticContainerRegistry](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAwsElasticContainerRegistryFeed(data, feedSpaceID(awsElasticContainerRegistryFeed, data.SpaceID.ValueString()), awsElasticContainerRegistryFeed)
 
 	util.Read(ctx, resourceDescription, data.GetID())
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -105,11 +113,11 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Update(ctx context.Context
 	util.Update(ctx, resourceDescription, data)
 
 	feed, err := createAwsElasticContainerRegistryResourceFromData(data, ctx)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load aws elastic container registry feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	client := r.Config.Client
 	updatedFeed, err := feeds.Update(client, feed)
@@ -118,7 +126,11 @@ func (r *awsElasticContainerRegistryFeedTypeResource) Update(ctx context.Context
 		return
 	}
 
-	updateDataFromAwsElasticContainerRegistryFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.AwsElasticContainerRegistry))
+	typedFeed, ok := feedAs[*feeds.AwsElasticContainerRegistry](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromAwsElasticContainerRegistryFeed(data, state.SpaceID.ValueString(), typedFeed)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	util.Updated(ctx, resourceDescription, updatedFeed.GetID())
 }

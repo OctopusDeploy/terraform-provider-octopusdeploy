@@ -54,7 +54,11 @@ func (r *usernamePasswordAccountResource) Create(ctx context.Context, req resour
 		return
 	}
 
-	state := flattenUsernamePasswordAccount(ctx, createdAccount.(*accounts.UsernamePasswordAccount), plan)
+	typedAccount, ok := accountAs[*accounts.UsernamePasswordAccount](createdAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	state := flattenUsernamePasswordAccount(ctx, typedAccount, plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -73,26 +77,40 @@ func (r *usernamePasswordAccountResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	newState := flattenUsernamePasswordAccount(ctx, account.(*accounts.UsernamePasswordAccount), state)
+	typedAccount, ok := accountAs[*accounts.UsernamePasswordAccount](account, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenUsernamePasswordAccount(ctx, typedAccount, state)
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 }
 
 func (r *usernamePasswordAccountResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan schemas.UsernamePasswordAccountResourceModel
+	var plan, state schemas.UsernamePasswordAccountResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
 	account := expandUsernamePasswordAccount(ctx, plan)
+	if plan.Password.IsNull() && state.Password.IsNull() {
+		// Terraform doesn't manage the password, so keep the one the server has (such as one set in the portal)
+		// instead of clearing it. Removing a configured password still clears it.
+		account.SetPassword(&core.SensitiveValue{HasValue: true})
+	}
 	updatedAccount, err := accounts.Update(r.Client, account)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating username password account", err.Error())
 		return
 	}
 
-	state := flattenUsernamePasswordAccount(ctx, updatedAccount.(*accounts.UsernamePasswordAccount), plan)
-	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
+	typedAccount, ok := accountAs[*accounts.UsernamePasswordAccount](updatedAccount, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	newState := flattenUsernamePasswordAccount(ctx, typedAccount, plan)
+	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 }
 
 func (r *usernamePasswordAccountResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

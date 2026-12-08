@@ -24,7 +24,7 @@ func (d GoogleContainerRegistryFeedSchema) GetResourceSchema() resourceSchema.Sc
 			"id":                             GetIdResourceSchema(),
 			"name":                           GetNameResourceSchema(true),
 			"password":                       GetPasswordResourceSchema(false),
-			"space_id":                       GetSpaceIdResourceSchema("Google container registry feed"),
+			"space_id":                       GetFeedSpaceIdResourceSchema("Google container registry feed"),
 			"username":                       GetUsernameResourceSchema(false),
 			"registry_path": resourceSchema.StringAttribute{
 				Optional: true,

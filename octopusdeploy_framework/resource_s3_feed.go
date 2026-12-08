@@ -46,6 +46,7 @@ func (r *s3FeedTypeResource) Create(ctx context.Context, req resource.CreateRequ
 
 	feed, err := createS3ResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -58,7 +59,11 @@ func (r *s3FeedTypeResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	updateDataFromS3Feed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.S3Feed))
+	typedFeed, ok := feedAs[*feeds.S3Feed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromS3Feed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("S3 feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -82,8 +87,11 @@ func (r *s3FeedTypeResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	loadedFeed := feed.(*feeds.S3Feed)
-	updateDataFromS3Feed(data, data.SpaceID.ValueString(), loadedFeed)
+	loadedFeed, ok := feedAs[*feeds.S3Feed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromS3Feed(data, feedSpaceID(loadedFeed, data.SpaceID.ValueString()), loadedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("S3 feed read (%s)", loadedFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -100,11 +108,11 @@ func (r *s3FeedTypeResource) Update(ctx context.Context, req resource.UpdateRequ
 	tflog.Debug(ctx, fmt.Sprintf("updating S3 feed '%s'", data.ID.ValueString()))
 
 	feed, err := createS3ResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load S3 feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating S3 feed (%s)", data.ID))
 
@@ -115,7 +123,11 @@ func (r *s3FeedTypeResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
-	updateDataFromS3Feed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.S3Feed))
+	typedFeed, ok := feedAs[*feeds.S3Feed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromS3Feed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("S3 feed updated (%s)", data.ID))
 

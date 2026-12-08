@@ -18,7 +18,7 @@ func (g GcsStorageFeedSchema) GetResourceSchema() resourceSchema.Schema {
 		Attributes: map[string]resourceSchema.Attribute{
 			"id":       GetIdResourceSchema(),
 			"name":     GetNameResourceSchema(true),
-			"space_id": GetSpaceIdResourceSchema("GCS storage feed"),
+			"space_id": GetFeedSpaceIdResourceSchema("GCS storage feed"),
 			"use_service_account_key": resourceSchema.BoolAttribute{
 				Description: "Whether to use a service account key for authentication",
 				Optional:    true,

@@ -47,6 +47,7 @@ func (r *nugetFeedTypeResource) Create(ctx context.Context, req resource.CreateR
 
 	nugetFeed, err := createNugetResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *nugetFeedTypeResource) Create(ctx context.Context, req resource.CreateR
 		return
 	}
 
-	updateDataFromNugetFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.NuGetFeed))
+	typedFeed, ok := feedAs[*feeds.NuGetFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNugetFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	data.ID = types.StringValue(createdFeed.GetID())
 
@@ -85,8 +90,11 @@ func (r *nugetFeedTypeResource) Read(ctx context.Context, req resource.ReadReque
 		return
 	}
 
-	nugetFeed := feed.(*feeds.NuGetFeed)
-	updateDataFromNugetFeed(data, data.SpaceID.ValueString(), nugetFeed)
+	nugetFeed, ok := feedAs[*feeds.NuGetFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNugetFeed(data, feedSpaceID(nugetFeed, data.SpaceID.ValueString()), nugetFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Nuget feed read (%s)", nugetFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -103,11 +111,11 @@ func (r *nugetFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 	tflog.Debug(ctx, fmt.Sprintf("updating nuget feed '%s'", data.ID.ValueString()))
 
 	feed, err := createNugetResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load nuget feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating Nuget feed (%s)", data.ID))
 
@@ -118,7 +126,11 @@ func (r *nugetFeedTypeResource) Update(ctx context.Context, req resource.UpdateR
 		return
 	}
 
-	updateDataFromNugetFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.NuGetFeed))
+	typedFeed, ok := feedAs[*feeds.NuGetFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromNugetFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Nuget feed updated (%s)", data.ID))
 

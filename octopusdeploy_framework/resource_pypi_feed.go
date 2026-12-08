@@ -47,6 +47,7 @@ func (r *pyPiFeedTypeResource) Create(ctx context.Context, req resource.CreateRe
 
 	pyPiFeed, err := createPyPiResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -59,7 +60,11 @@ func (r *pyPiFeedTypeResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	updateDataFromPyPiFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.PyPiFeed))
+	typedFeed, ok := feedAs[*feeds.PyPiFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromPyPiFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("PyPI feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -83,8 +88,11 @@ func (r *pyPiFeedTypeResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	pyPiFeed := feed.(*feeds.PyPiFeed)
-	updateDataFromPyPiFeed(data, data.SpaceID.ValueString(), pyPiFeed)
+	pyPiFeed, ok := feedAs[*feeds.PyPiFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromPyPiFeed(data, feedSpaceID(pyPiFeed, data.SpaceID.ValueString()), pyPiFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("PyPI feed read (%s)", pyPiFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -101,11 +109,11 @@ func (r *pyPiFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 	tflog.Debug(ctx, fmt.Sprintf("updating PyPI feed '%s'", data.ID.ValueString()))
 
 	feed, err := createPyPiResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load PyPI feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating PyPI feed (%s)", data.ID))
 
@@ -116,7 +124,11 @@ func (r *pyPiFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	updateDataFromPyPiFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.PyPiFeed))
+	typedFeed, ok := feedAs[*feeds.PyPiFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromPyPiFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("PyPI feed updated (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

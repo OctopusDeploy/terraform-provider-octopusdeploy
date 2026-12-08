@@ -48,6 +48,7 @@ func (r *helmFeedTypeResource) Create(ctx context.Context, req resource.CreateRe
 
 	helmFeed, err := createHelmResourceFromData(data)
 	if err != nil {
+		resp.Diagnostics.AddError("unable to build feed", err.Error())
 		return
 	}
 
@@ -60,7 +61,11 @@ func (r *helmFeedTypeResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
-	updateDataFromHelmFeed(data, data.SpaceID.ValueString(), createdFeed.(*feeds.HelmFeed))
+	typedFeed, ok := feedAs[*feeds.HelmFeed](createdFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromHelmFeed(data, feedSpaceID(typedFeed, data.SpaceID.ValueString()), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Helm feed created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -84,8 +89,11 @@ func (r *helmFeedTypeResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
-	helmFeed := feed.(*feeds.HelmFeed)
-	updateDataFromHelmFeed(data, data.SpaceID.ValueString(), helmFeed)
+	helmFeed, ok := feedAs[*feeds.HelmFeed](feed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromHelmFeed(data, feedSpaceID(helmFeed, data.SpaceID.ValueString()), helmFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Helm feed read (%s)", helmFeed.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -103,11 +111,11 @@ func (r *helmFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 	tflog.Debug(ctx, fmt.Sprintf("updating helm feed '%s'", data.ID.ValueString()))
 
 	feed, err := createHelmResourceFromData(data)
-	feed.ID = state.ID.ValueString()
 	if err != nil {
 		resp.Diagnostics.AddError("unable to load helm feed", err.Error())
 		return
 	}
+	feed.ID = state.ID.ValueString()
 
 	tflog.Info(ctx, fmt.Sprintf("updating Helm feed (%s)", data.ID))
 
@@ -118,7 +126,11 @@ func (r *helmFeedTypeResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	updateDataFromHelmFeed(data, state.SpaceID.ValueString(), updatedFeed.(*feeds.HelmFeed))
+	typedFeed, ok := feedAs[*feeds.HelmFeed](updatedFeed, &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	updateDataFromHelmFeed(data, state.SpaceID.ValueString(), typedFeed)
 
 	tflog.Info(ctx, fmt.Sprintf("Helm feed updated (%s)", data.ID))
 

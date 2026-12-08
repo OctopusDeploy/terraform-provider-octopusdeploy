@@ -1,6 +1,7 @@
 package schemas
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 
@@ -183,6 +184,40 @@ func GetSpaceIdResourceSchema(resourceDescription string) resourceSchema.Attribu
 			stringplanmodifier.UseStateForUnknown(),
 		},
 	}
+}
+
+// GetSpaceIdRequiresReplaceResourceSchema is GetSpaceIdResourceSchema for resources whose space can't be changed in
+// place: the server only finds the resource in its own space, so moving it means creating it in the new space.
+func GetSpaceIdRequiresReplaceResourceSchema(resourceDescription string) resourceSchema.Attribute {
+	return resourceSchema.StringAttribute{
+		Description: "The space ID associated with this " + resourceDescription + ".",
+		Computed:    true,
+		Optional:    true,
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseStateForUnknown(),
+			stringplanmodifier.RequiresReplace(),
+		},
+	}
+}
+
+// GetFeedSpaceIdResourceSchema is the space_id attribute of the space feed resources. The server only finds a feed in
+// its own space, so a change of space replaces the feed. Feeds created by earlier versions of the provider can have an
+// empty space ID in state, which isn't a change of space.
+func GetFeedSpaceIdResourceSchema(resourceDescription string) resourceSchema.Attribute {
+	return resourceSchema.StringAttribute{
+		Description: "The space ID associated with this " + resourceDescription + ".",
+		Computed:    true,
+		Optional:    true,
+		PlanModifiers: []planmodifier.String{
+			stringplanmodifier.UseStateForUnknown(),
+			stringplanmodifier.RequiresReplaceIf(feedSpaceIdRequiresReplace, "Changing the space replaces the feed.", "Changing the space replaces the feed."),
+		},
+	}
+}
+
+// feedSpaceIdRequiresReplace replaces a feed when its space changes, but not when the state has no space ID yet.
+func feedSpaceIdRequiresReplace(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = req.StateValue.ValueString() != ""
 }
 
 func GetNameResourceSchema(isRequired bool) resourceSchema.Attribute {
