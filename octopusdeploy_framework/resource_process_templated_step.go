@@ -122,6 +122,15 @@ func (r *processTemplatedStepResource) ModifyPlan(ctx context.Context, request r
 		return
 	}
 
+	// When the template or its inputs are only known after apply (e.g. template_version references a step template
+	// that is being updated), the derived attributes cannot be calculated yet, so leave them unknown.
+	if anyValueUnknown(plan.SpaceID, plan.TemplateID, plan.TemplateVersion, plan.Parameters, plan.ExecutionProperties) {
+		plan.UnmanagedParameters = types.MapUnknown(types.StringType)
+		plan.TemplateProperties = types.MapUnknown(types.StringType)
+		response.Diagnostics.Append(response.Plan.Set(ctx, &plan)...)
+		return
+	}
+
 	spaceId := plan.SpaceID.ValueString()
 	templateId := plan.TemplateID.ValueString()
 	templateVersion := plan.TemplateVersion.ValueInt32()
@@ -727,6 +736,16 @@ func mapTemplatedActionPropertiesToState(ctx context.Context, template *actionte
 	}
 
 	return state, diags
+}
+
+// anyValueUnknown reports whether any of the given values is unknown at plan time.
+func anyValueUnknown(values ...attr.Value) bool {
+	for _, value := range values {
+		if value.IsUnknown() {
+			return true
+		}
+	}
+	return false
 }
 
 func loadActionTemplate(client *client.Client, spaceId string, id string, version int32) (*actiontemplates.ActionTemplate, diag.Diagnostics) {

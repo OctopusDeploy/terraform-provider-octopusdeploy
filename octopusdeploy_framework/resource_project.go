@@ -10,6 +10,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/deployments"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/services"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
@@ -91,6 +92,10 @@ func (r *projectResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	createdProject, err = projects.GetByID(r.Client, plan.SpaceID.ValueString(), createdProject.GetID())
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading created project", err.Error())
+		return
+	}
 	preserveGitPassword(createdProject.PersistenceSettings, persistenceSettings)
 
 	flattenedProject, diags := flattenProject(ctx, createdProject, &plan)
@@ -149,6 +154,10 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 		return
 	}
 
+	// Serialise with other resources that read-modify-write this project (versioning strategy, auto create release, built-in trigger)
+	internal.KeyedMutex.Lock(plan.ID.ValueString())
+	defer internal.KeyedMutex.Unlock(plan.ID.ValueString())
+
 	existingProject, err := projects.GetByID(r.Client, plan.SpaceID.ValueString(), plan.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error retrieving project", err.Error())
@@ -161,6 +170,7 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 	// PersistenceSettings.Password doesn't return from API so this is work around
 	persistenceSettings := updatedProject.PersistenceSettings
 
+	convertedToCaC := false
 	if updatedProject.PersistenceSettings != nil && updatedProject.PersistenceSettings.Type() == projects.PersistenceSettingsTypeVersionControlled {
 		if existingProject.PersistenceSettings == nil || existingProject.PersistenceSettings.Type() != projects.PersistenceSettingsTypeVersionControlled {
 			vcsProject, err := projects.ConvertToVCS(r.Client, existingProject, "Converting project to use VCS", "", updatedProject.PersistenceSettings.(projects.GitPersistenceSettings))
@@ -169,6 +179,7 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 				return
 			}
 			updatedProject.PersistenceSettings = vcsProject.PersistenceSettings
+			convertedToCaC = true
 		}
 	}
 
@@ -181,7 +192,8 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 	// For CaC projects, the server rejects these deployment settings fields on the
 	// base project endpoint. Clear them here; they get updated separately via
 	// PUT /projects/{id}/{gitRef}/deploymentsettings after the project update.
-	isCaC := existingProject.IsVersionControlled ||
+	// A project converted above is version controlled by the time it is updated below.
+	isCaC := convertedToCaC || existingProject.IsVersionControlled ||
 		(existingProject.PersistenceSettings != nil && existingProject.PersistenceSettings.Type() == projects.PersistenceSettingsTypeVersionControlled)
 	if isCaC {
 		updatedProject.DefaultGuidedFailureMode = "EnvironmentDefault"
@@ -194,7 +206,8 @@ func (r *projectResource) Update(ctx context.Context, req resource.UpdateRequest
 	// A default-branch change is a pointer update on the Project document. Read
 	// the target's DeploymentSettings before updating the Project so a missing or
 	// invalid OCL configuration cannot partially persist the new pointer.
-	if isCaC {
+	// A project converted in this update has just had its OCL written to the planned branch.
+	if isCaC && !convertedToCaC {
 		currentBranch, err := gitDefaultBranch(existingProject.PersistenceSettings)
 		if err != nil {
 			resp.Diagnostics.AddError(

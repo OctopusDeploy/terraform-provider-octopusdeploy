@@ -6,6 +6,7 @@ import (
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/deployments"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -82,6 +83,10 @@ func (r *projectAutoCreateReleaseResource) Create(ctx context.Context, req resou
 	}
 
 	projectID := deploymentProcess.ProjectID
+
+	// Serialise read-modify-write of the project with other resources that modify it
+	internal.KeyedMutex.Lock(projectID)
+	defer internal.KeyedMutex.Unlock(projectID)
 
 	// Get the project
 	project, err := projects.GetByID(r.Client, spaceID, projectID)
@@ -201,6 +206,10 @@ func (r *projectAutoCreateReleaseResource) Update(ctx context.Context, req resou
 
 	projectID := deploymentProcess.ProjectID
 
+	// Serialise read-modify-write of the project with other resources that modify it
+	internal.KeyedMutex.Lock(projectID)
+	defer internal.KeyedMutex.Unlock(projectID)
+
 	// Get the project
 	project, err := projects.GetByID(r.Client, spaceID, projectID)
 	if err != nil {
@@ -263,6 +272,10 @@ func (r *projectAutoCreateReleaseResource) Delete(ctx context.Context, req resou
 	}
 
 	projectID := deploymentProcess.ProjectID
+
+	// Serialise read-modify-write of the project with other resources that modify it
+	internal.KeyedMutex.Lock(projectID)
+	defer internal.KeyedMutex.Unlock(projectID)
 
 	// Get the project
 	project, err := projects.GetByID(r.Client, spaceID, projectID)

@@ -10,9 +10,12 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 var _ resource.ResourceWithImportState = &runbookTypeResource{}
@@ -98,11 +101,12 @@ func (r *runbookTypeResource) Create(ctx context.Context, req resource.CreateReq
 
 	if err != nil {
 		resp.Diagnostics.AddError("failed to check runbook git ref", err.Error())
+		return
 	}
 
 	if runbooksAreInGit {
 		resp.Diagnostics.AddWarning("Unable to manage CaC Runbooks via Terraform", "Runbook is in git, skipping create")
-		resp.State.Set(ctx, &plan)
+		setPlanAsStateWithoutUnknowns(req.Plan.Raw, &resp.State, &resp.Diagnostics)
 		return
 	}
 
@@ -184,7 +188,7 @@ func (r *runbookTypeResource) Update(ctx context.Context, req resource.UpdateReq
 
 	if runbooksAreInGit {
 		resp.Diagnostics.AddWarning("Unable to manage CaC Runbooks via Terraform", "Runbook is in git, skipping update")
-		resp.State.Set(ctx, &plan)
+		setPlanAsStateWithoutUnknowns(req.Plan.Raw, &resp.State, &resp.Diagnostics)
 		return
 	}
 
@@ -239,6 +243,7 @@ func (r *runbookTypeResource) Update(ctx context.Context, req resource.UpdateReq
 	updatedRunbook, err = runbooks.Update(r.Config.Client, updatedRunbook)
 	if err != nil {
 		resp.Diagnostics.AddError("failed to update runbook", err.Error())
+		return
 	}
 
 	resp.Diagnostics.Append(plan.RefreshFromApiResponse(ctx, updatedRunbook)...)
@@ -286,4 +291,15 @@ func (r *runbookTypeResource) Delete(ctx context.Context, req resource.DeleteReq
 
 	util.Deleted(ctx, schemas.RunbookResourceDescription, state)
 	resp.State.RemoveResource(ctx)
+}
+
+// setPlanAsStateWithoutUnknowns saves the plan as state when the runbook is not managed through the API (runbooks in Git).
+// Computed attributes that are unknown in the plan are saved as null, because Terraform rejects unknown values after apply.
+func setPlanAsStateWithoutUnknowns(plan tftypes.Value, state *tfsdk.State, diags *diag.Diagnostics) {
+	raw, err := util.NullUnknownRawValues(plan)
+	if err != nil {
+		diags.AddError("failed to save runbook state", err.Error())
+		return
+	}
+	state.Raw = raw
 }

@@ -55,9 +55,24 @@ func (d *workerPoolsDataSource) Read(ctx context.Context, req datasource.ReadReq
 		return
 	}
 
+	items := existingWorkerPools.Items
+	// The name filter is applied in memory, so when no paging was requested read every page;
+	// otherwise a match beyond the first page is never found
+	if name != "" && query.Skip == 0 && query.Take == 0 {
+		for len(existingWorkerPools.Items) > 0 && len(items) < existingWorkerPools.TotalResults {
+			query.Skip = len(items)
+			existingWorkerPools, err = workerpools.Get(d.Client, data.SpaceID.ValueString(), query)
+			if err != nil {
+				resp.Diagnostics.AddError("unable to load worker pools", err.Error())
+				return
+			}
+			items = append(items, existingWorkerPools.Items...)
+		}
+	}
+
 	elementType := types.ObjectType{AttrTypes: schemas.WorkerPoolObjectType()}
 	elements := []attr.Value{}
-	for _, workerPool := range existingWorkerPools.Items {
+	for _, workerPool := range items {
 		workerPoolResource, err := workerpools.ToWorkerPoolResource(workerPool)
 		if err != nil {
 			resp.Diagnostics.AddError("unable to load worker pools", err.Error())

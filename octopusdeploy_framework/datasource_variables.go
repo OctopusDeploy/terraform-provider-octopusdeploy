@@ -48,6 +48,8 @@ func (v *variablesDataSource) Read(ctx context.Context, req datasource.ReadReque
 	}
 
 	if variables == nil {
+		// Kept as a warning rather than an error so existing configurations that tolerate a missing variable keep working
+		resp.Diagnostics.AddWarning("variable not found", fmt.Sprintf("no variable named %s matching the given scope was found for owner %s; computed attributes are null", data.Name.ValueString(), data.OwnerID.ValueString()))
 		return
 	}
 

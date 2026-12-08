@@ -2,6 +2,7 @@ package octopusdeploy_framework
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/packages"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/projects"
+	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -52,16 +54,12 @@ func (r *projectVersioningStrategyResource) Create(ctx context.Context, req reso
 		return
 	}
 
+	internal.KeyedMutex.Lock(plan.ProjectID.ValueString())
+	defer internal.KeyedMutex.Unlock(plan.ProjectID.ValueString())
+
 	project, err := projects.GetByID(r.Client, plan.SpaceID.ValueString(), plan.ProjectID.ValueString())
 	if err != nil {
-		if apiError, ok := err.(*core.APIError); ok {
-			if apiError.StatusCode == http.StatusNotFound {
-				log.Printf("[INFO] associated project (%s) not found; deleting version strategy from state", plan.ProjectID.ValueString())
-				resp.State.RemoveResource(ctx)
-			}
-		} else {
-			resp.Diagnostics.AddError("Failed to read associated project", err.Error())
-		}
+		resp.Diagnostics.AddError("Failed to read associated project", err.Error())
 		return
 	}
 	versioningStrategy, mappingDiags := mapStateToProjectVersioningStrategy(ctx, &plan)
@@ -93,6 +91,10 @@ func (r *projectVersioningStrategyResource) Create(ctx context.Context, req reso
 		return
 	}
 
+	if updatedProject.VersioningStrategy == nil {
+		resp.Diagnostics.AddError("Versioning strategy not available", versioningStrategyMissingDetail(plan.ProjectID.ValueString()))
+		return
+	}
 	mapProjectVersioningStrategyToState(updatedProject.VersioningStrategy, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
@@ -107,14 +109,19 @@ func (r *projectVersioningStrategyResource) Read(ctx context.Context, req resour
 
 	project, err := projects.GetByID(r.Client, state.SpaceID.ValueString(), state.ProjectID.ValueString())
 	if err != nil {
-		if apiError, ok := err.(*core.APIError); ok {
-			if apiError.StatusCode == http.StatusNotFound {
-				log.Printf("[INFO] associated project (%s) not found; deleting version strategy from state", state.ProjectID.ValueString())
-				resp.State.RemoveResource(ctx)
-			}
+		if apiError, ok := err.(*core.APIError); ok && apiError.StatusCode == http.StatusNotFound {
+			log.Printf("[INFO] associated project (%s) not found; deleting version strategy from state", state.ProjectID.ValueString())
+			resp.State.RemoveResource(ctx)
 		} else {
 			resp.Diagnostics.AddError("Failed to read associated project", err.Error())
 		}
+		return
+	}
+	if project.VersioningStrategy == nil {
+		// Version-controlled projects store the versioning strategy in Git, so the project resource returns none.
+		// Keep the existing state rather than guessing.
+		resp.Diagnostics.AddWarning("Versioning strategy not available", fmt.Sprintf("Project %s did not return a versioning strategy. Version-controlled projects store it in their Git repository; manage it with the octopusdeploy_project versioning_strategy attribute instead.", state.ProjectID.ValueString()))
+		resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 		return
 	}
 	mapProjectVersioningStrategyToState(project.VersioningStrategy, &state)
@@ -129,6 +136,9 @@ func (r *projectVersioningStrategyResource) Update(ctx context.Context, req reso
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	internal.KeyedMutex.Lock(plan.ProjectID.ValueString())
+	defer internal.KeyedMutex.Unlock(plan.ProjectID.ValueString())
 
 	existingProject, err := projects.GetByID(r.Client, plan.SpaceID.ValueString(), plan.ProjectID.ValueString())
 	if err != nil {
@@ -155,6 +165,10 @@ func (r *projectVersioningStrategyResource) Update(ctx context.Context, req reso
 		return
 	}
 
+	if updatedProject.VersioningStrategy == nil {
+		resp.Diagnostics.AddError("Versioning strategy not available", versioningStrategyMissingDetail(plan.ProjectID.ValueString()))
+		return
+	}
 	mapProjectVersioningStrategyToState(updatedProject.VersioningStrategy, &plan)
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)
 }
@@ -166,6 +180,9 @@ func (r *projectVersioningStrategyResource) Delete(ctx context.Context, req reso
 	if resp.Diagnostics.HasError() {
 		return
 	}
+
+	internal.KeyedMutex.Lock(state.ProjectID.ValueString())
+	defer internal.KeyedMutex.Unlock(state.ProjectID.ValueString())
 
 	project, err := projects.GetByID(r.Client, state.SpaceID.ValueString(), state.ProjectID.ValueString())
 	if err != nil {
@@ -231,4 +248,8 @@ func mapProjectVersioningStrategyToState(versioningStrategy *projects.Versioning
 	} else {
 		state.DonorPackage = types.ObjectNull(schemas.ProjectVersioningStrategyDonorPackageAttributeTypes())
 	}
+}
+
+func versioningStrategyMissingDetail(projectID string) string {
+	return fmt.Sprintf("Project %s did not return a versioning strategy after the update. Version-controlled projects store the versioning strategy in their Git repository; manage it with the octopusdeploy_project versioning_strategy attribute instead.", projectID)
 }

@@ -120,6 +120,15 @@ func (r *processTemplatedChildStepResource) ModifyPlan(ctx context.Context, requ
 		return
 	}
 
+	// When the template or its inputs are only known after apply (e.g. template_version references a step template
+	// that is being updated), the derived attributes cannot be calculated yet, so leave them unknown.
+	if anyValueUnknown(plan.SpaceID, plan.TemplateID, plan.TemplateVersion, plan.Parameters, plan.ExecutionProperties) {
+		plan.UnmanagedParameters = types.MapUnknown(types.StringType)
+		plan.TemplateProperties = types.MapUnknown(types.StringType)
+		response.Diagnostics.Append(response.Plan.Set(ctx, &plan)...)
+		return
+	}
+
 	spaceId := plan.SpaceID.ValueString()
 	templateId := plan.TemplateID.ValueString()
 	templateVersion := plan.TemplateVersion.ValueInt32()
