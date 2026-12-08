@@ -7,8 +7,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -132,12 +131,22 @@ func (p PlatformHubProjectTemplateChannelSchema) GetDatasourceSchema() datasourc
 	return datasourceSchema.Schema{}
 }
 
+// platformHubKeepForeverRetentionPolicy is what Octopus stores for a lifecycle without a retention policy. It is the
+// default, so removing the attribute from the configuration goes back to keeping everything.
+func platformHubKeepForeverRetentionPolicy() types.Object {
+	return types.ObjectValueMust(PlatformHubRetentionPolicyAttributeTypes(), map[string]attr.Value{
+		"should_keep_forever": types.BoolValue(true),
+		"quantity_to_keep":    types.Int64Value(0),
+		"unit":                types.StringValue("Items"),
+	})
+}
+
 func platformHubRetentionPolicyAttribute(what string) resourceSchema.SingleNestedAttribute {
 	return resourceSchema.SingleNestedAttribute{
-		Description:   "How long to keep " + what + ". Octopus keeps everything when not set.",
-		Optional:      true,
-		Computed:      true,
-		PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+		Description: "How long to keep " + what + ". Octopus keeps everything when not set.",
+		Optional:    true,
+		Computed:    true,
+		Default:     objectdefault.StaticValue(platformHubKeepForeverRetentionPolicy()),
 		Attributes: map[string]resourceSchema.Attribute{
 			"should_keep_forever": util.ResourceBool().
 				Required().

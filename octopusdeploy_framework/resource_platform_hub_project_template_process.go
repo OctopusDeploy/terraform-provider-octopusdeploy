@@ -108,8 +108,12 @@ func (r *platformHubProjectTemplateProcessResource) Update(ctx context.Context, 
 	// Another branch replaces the resource, so git_ref can only differ here in how the same branch is written.
 	unchanged.GitRef = state.GitRef
 	unchanged.ID = state.ID
+	unchanged.Elements = platformHubProcessElementsWithKnownSlotSlugs(plan.Elements, state.Elements)
 	if reflect.DeepEqual(unchanged, state) {
-		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		unchanged.ChangeDescription = plan.ChangeDescription
+		unchanged.GitRef = plan.GitRef
+		unchanged.ID = plan.ID
+		resp.Diagnostics.Append(resp.State.Set(ctx, &unchanged)...)
 		return
 	}
 
@@ -244,4 +248,28 @@ func importPlatformHubProjectTemplatePart(ctx context.Context, req resource.Impo
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("git_ref"), parts[0])...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("template_slug"), parts[1])...)
+}
+
+// platformHubProcessElementsWithKnownSlotSlugs copies the planned elements, giving a slot whose slug is unknown the slug of
+// the slot at the same position in state when the two slots are otherwise the same. Octopus makes a slot's slug from its
+// name when it is not set, so the plan cannot know it, but an unchanged slot keeps the slug it has. Without this, every
+// plan with a slot whose slug is not set would look like a change to the process.
+func platformHubProcessElementsWithKnownSlotSlugs(planned, prior []schemas.PlatformHubProjectTemplateProcessElementModel) []schemas.PlatformHubProjectTemplateProcessElementModel {
+	if planned == nil {
+		return nil
+	}
+	elements := make([]schemas.PlatformHubProjectTemplateProcessElementModel, len(planned))
+	copy(elements, planned)
+	for i, element := range elements {
+		if element.Slot == nil || !element.Slot.Slug.IsUnknown() || i >= len(prior) || prior[i].Slot == nil {
+			continue
+		}
+		previous := prior[i].Slot
+		if element.Slot.Name.Equal(previous.Name) && element.Slot.Description.Equal(previous.Description) {
+			slot := *element.Slot
+			slot.Slug = previous.Slug
+			elements[i].Slot = &slot
+		}
+	}
+	return elements
 }
