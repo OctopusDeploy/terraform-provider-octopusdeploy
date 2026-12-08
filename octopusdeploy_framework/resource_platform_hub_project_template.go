@@ -110,11 +110,7 @@ func (r *platformHubProjectTemplateResource) Create(ctx context.Context, req res
 	if platformHubProjectTemplateNeedsUpdate(plan, created) {
 		result, err = platformhubprojecttemplates.Update(r.Client, platformHubProjectTemplateFromModel(plan), plan.ChangeDescription.ValueString())
 		if err != nil {
-			resp.Diagnostics.AddError("Error changing the settings of the new Platform Hub project template",
-				fmt.Sprintf("The template %q was created with the server's default settings. Apply again to change them.\n\n%s", created.Slug, platformHubGitWriteError(gitRef, err)))
-			state := plan
-			setPlatformHubProjectTemplate(&state, created)
-			resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+			r.createFailedAfterAdd(ctx, resp, plan, created, err)
 			return
 		}
 	}
@@ -282,4 +278,35 @@ func platformHubIconToModel(icon *platformhubprocesstemplates.Icon) *schemas.Pla
 		return nil
 	}
 	return &schemas.PlatformHubProcessTemplateIconModel{ID: types.StringValue(icon.ID), Color: types.StringValue(icon.Color)}
+}
+
+// createFailedAfterAdd handles a failed second commit of Create, after the template was added with the server's default
+// settings. A failed Create taints the resource, and Terraform replaces a tainted resource by deleting it and creating it
+// again. So where Octopus can delete the template, it is deleted again now, and the next apply starts from nothing.
+// Where it cannot, the template stays in state so the next apply can change its settings once the resource is untainted;
+// replacing it would only remove it from state and then add a second template with the same name.
+func (r *platformHubProjectTemplateResource) createFailedAfterAdd(ctx context.Context, resp *resource.CreateResponse, plan schemas.PlatformHubProjectTemplateModel,
+	created *platformhubprojecttemplates.ProjectTemplate, cause error) {
+	gitRef := plan.GitRef.ValueString()
+	causeMessage := platformHubGitWriteError(gitRef, cause)
+
+	if r.Config.FeatureToggleEnabled(schemas.RetiringTemplatesAndPoliciesFeatureToggle) {
+		deleteErr := platformhubprojecttemplates.Delete(r.Client, gitRef, created.Slug, platformhubprojecttemplates.DeleteOptions{})
+		if deleteErr == nil || isNotFound(deleteErr) {
+			resp.Diagnostics.AddError("Error changing the settings of the new Platform Hub project template",
+				fmt.Sprintf("Octopus created template %q with its default settings but would not change them, so Terraform deleted it again. "+
+					"Fix the configuration and apply again.\n\n%s", created.Slug, causeMessage))
+			return
+		}
+		causeMessage += "\n\nDeleting the template again also failed: " + platformHubGitWriteError(gitRef, deleteErr)
+	}
+
+	resp.Diagnostics.AddError("Error changing the settings of the new Platform Hub project template",
+		fmt.Sprintf("Octopus created template %q on branch %q with its default settings but would not change them, and Terraform could not delete it again. "+
+			"Terraform keeps it in state and marks it tainted. Fix the configuration, run `terraform untaint` on this resource, and apply again to change its settings. "+
+			"Do not let Terraform replace it: Octopus cannot delete it unless the %q feature toggle is on, so a replacement would add a second template with the same name.\n\n%s",
+			created.Slug, gitRef, schemas.RetiringTemplatesAndPoliciesFeatureToggle, causeMessage))
+	state := plan
+	setPlatformHubProjectTemplate(&state, created)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

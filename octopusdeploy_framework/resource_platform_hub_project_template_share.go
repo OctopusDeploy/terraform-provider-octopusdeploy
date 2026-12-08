@@ -126,7 +126,7 @@ func (r *platformHubProjectTemplateShareResource) Delete(ctx context.Context, re
 	})
 	if isNotFound(err) {
 		resp.Diagnostics.AddWarning("Platform Hub project template is still shared",
-			fmt.Sprintf("Process template %q is no longer on %q, so Octopus cannot unshare it. Its published versions stay shared.",
+			fmt.Sprintf("Project template %q is no longer on %q, so Octopus cannot unshare it. Its published versions stay shared.",
 				state.Slug.ValueString(), state.GitRef.ValueString()))
 		return
 	}
