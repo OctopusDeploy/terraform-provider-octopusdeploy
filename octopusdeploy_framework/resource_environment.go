@@ -138,6 +138,10 @@ func (r *environmentTypeResource) Update(ctx context.Context, req resource.Updat
 	updatedEnv.AllowDynamicInfrastructure = data.AllowDynamicInfrastructure.ValueBool()
 	updatedEnv.UseGuidedFailure = data.UseGuidedFailure.ValueBool()
 	updatedEnv.SortOrder = util.GetNumber(data.SortOrder)
+	if data.SortOrder.IsUnknown() {
+		// An unset sort_order is unknown in an update plan; keep the server's rather than sending 0.
+		updatedEnv.SortOrder = env.SortOrder
+	}
 	updatedEnv.SpaceID = data.SpaceID.ValueString()
 
 	if !data.EnvironmentTags.IsNull() && !data.EnvironmentTags.IsUnknown() {

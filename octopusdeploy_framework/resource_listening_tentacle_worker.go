@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/machines"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/workers"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"net/url"
 
@@ -56,7 +57,10 @@ func (r *listeningTentacleWorkerResource) Create(ctx context.Context, req resour
 		return
 	}
 
-	updateDataFromListeningTentacleWorker(ctx, data, data.SpaceID.ValueString(), createdWorker)
+	resp.Diagnostics.Append(updateDataFromListeningTentacleWorker(ctx, data, createdWorker)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("listening tentacle worker created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -80,12 +84,10 @@ func (r *listeningTentacleWorkerResource) Read(ctx context.Context, req resource
 		return
 	}
 
-	if worker.Endpoint.GetCommunicationStyle() != "TentaclePassive" {
-		resp.Diagnostics.AddError("unable to load listening tentacle worker", "found resource is not listening tentacle worker")
+	resp.Diagnostics.Append(updateDataFromListeningTentacleWorker(ctx, data, worker)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	updateDataFromListeningTentacleWorker(ctx, data, data.SpaceID.ValueString(), worker)
 
 	tflog.Info(ctx, fmt.Sprintf("listening tentacle worker read (%s)", worker.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -107,13 +109,28 @@ func (r *listeningTentacleWorkerResource) Update(ctx context.Context, req resour
 	tflog.Info(ctx, fmt.Sprintf("updating listening tentacle worker (%s)", data.ID))
 
 	client := r.Config.Client
+
+	// The server resets upgrade locking when the details are left out, and this resource does not manage them, so
+	// send back what the server has.
+	existingWorker, err := workers.GetByID(client, state.SpaceID.ValueString(), state.ID.ValueString())
+	if err != nil {
+		resp.Diagnostics.AddError("unable to load listening tentacle worker", err.Error())
+		return
+	}
+	if existingEndpoint, ok := existingWorker.Endpoint.(*machines.ListeningTentacleEndpoint); ok && existingEndpoint != nil {
+		worker.Endpoint.(*machines.ListeningTentacleEndpoint).TentacleVersionDetails = existingEndpoint.TentacleVersionDetails
+	}
+
 	updatedWorker, err := workers.Update(client, worker)
 	if err != nil {
 		resp.Diagnostics.AddError("unable to update listening tentacle worker", err.Error())
 		return
 	}
 
-	updateDataFromListeningTentacleWorker(ctx, data, state.SpaceID.ValueString(), updatedWorker)
+	resp.Diagnostics.Append(updateDataFromListeningTentacleWorker(ctx, data, updatedWorker)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("listening tentacle worker updated (%s)", data.ID))
 
@@ -153,20 +170,34 @@ func createListeningTentacleWorkerResource(ctx context.Context, data *schemas.Li
 	return worker
 }
 
-func updateDataFromListeningTentacleWorker(ctx context.Context, data *schemas.ListeningTentacleWorkerResourceModel, spaceId string, worker *machines.Worker) {
+// updateDataFromListeningTentacleWorker writes an API worker into the model. It reports an error for a worker of
+// another type, such as an import of the wrong ID.
+func updateDataFromListeningTentacleWorker(ctx context.Context, data *schemas.ListeningTentacleWorkerResourceModel, worker *machines.Worker) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	endpoint, ok := worker.Endpoint.(*machines.ListeningTentacleEndpoint)
+	if !ok || endpoint == nil {
+		diags.AddError("unable to load listening tentacle worker", "found resource is not listening tentacle worker")
+		return diags
+	}
+
 	data.ID = types.StringValue(worker.ID)
-	data.SpaceID = types.StringValue(spaceId)
+	data.SpaceID = types.StringValue(worker.SpaceID)
 	data.Name = types.StringValue(worker.Name)
 	data.IsDisabled = types.BoolValue(worker.IsDisabled)
 	data.MachinePolicyID = types.StringValue(worker.MachinePolicyID)
 	data.WorkerPoolIDs, _ = types.SetValueFrom(ctx, types.StringType, worker.WorkerPoolIDs)
 
-	endpoint := worker.Endpoint.(*machines.ListeningTentacleEndpoint)
-	data.Uri = types.StringValue(endpoint.URI.String())
+	data.Uri = schemas.TentacleURLValue(data.Uri, endpoint.URI)
 	data.Thumbprint = types.StringValue(endpoint.Thumbprint)
 	if endpoint.ProxyID != "" {
 		data.ProxyID = types.StringValue(endpoint.ProxyID)
+	} else if data.ProxyID.ValueString() != "" {
+		// The proxy was removed outside Terraform. Keep a configured "" or an unset value as it is.
+		data.ProxyID = types.StringNull()
 	}
+
+	return diags
 }
 
 func (*listeningTentacleWorkerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

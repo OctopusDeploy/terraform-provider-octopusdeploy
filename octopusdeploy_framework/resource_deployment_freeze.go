@@ -115,8 +115,8 @@ func (f *deploymentFreezeResource) Create(ctx context.Context, req resource.Crea
 		return
 	}
 
-	diags.Append(mapToState(ctx, plan, createdFreeze)...)
-	if diags.HasError() {
+	resp.Diagnostics.Append(mapToState(ctx, plan, createdFreeze)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, plan)...)

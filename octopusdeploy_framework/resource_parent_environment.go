@@ -44,7 +44,7 @@ func (r *parentEnvironmentResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	parentEnvironment := expandParentEnvironment(ctx, plan, resp.Diagnostics)
+	parentEnvironment := expandParentEnvironment(ctx, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -62,7 +62,7 @@ func (r *parentEnvironmentResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	state := flattenParentEnvironment(ctx, fullParentEnvironment, resp.Diagnostics)
+	state := flattenParentEnvironment(ctx, fullParentEnvironment, &resp.Diagnostics)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -82,7 +82,7 @@ func (r *parentEnvironmentResource) Read(ctx context.Context, req resource.ReadR
 		return
 	}
 
-	newState := flattenParentEnvironment(ctx, parentEnvironment, resp.Diagnostics)
+	newState := flattenParentEnvironment(ctx, parentEnvironment, &resp.Diagnostics)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, newState)...)
 }
@@ -94,7 +94,7 @@ func (r *parentEnvironmentResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	parentEnvironment := expandParentEnvironment(ctx, plan, resp.Diagnostics)
+	parentEnvironment := expandParentEnvironment(ctx, plan, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -104,7 +104,7 @@ func (r *parentEnvironmentResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	state := flattenParentEnvironment(ctx, updatedParentEnvironment, resp.Diagnostics)
+	state := flattenParentEnvironment(ctx, updatedParentEnvironment, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -127,7 +127,7 @@ func (r *parentEnvironmentResource) ImportState(ctx context.Context, req resourc
 }
 
 // Helper functions to convert between Framework models and API models
-func expandParentEnvironment(ctx context.Context, model schemas.ParentEnvironmentModel, diags diag.Diagnostics) *parentenvironments.ParentEnvironment {
+func expandParentEnvironment(ctx context.Context, model schemas.ParentEnvironmentModel, diags *diag.Diagnostics) *parentenvironments.ParentEnvironment {
 	parentEnvironment := &parentenvironments.ParentEnvironment{
 		Name:        model.Name.ValueString(),
 		SpaceID:     model.SpaceID.ValueString(),
@@ -162,7 +162,7 @@ func expandParentEnvironment(ctx context.Context, model schemas.ParentEnvironmen
 	return parentEnvironment
 }
 
-func flattenParentEnvironment(ctx context.Context, parentEnvironment *parentenvironments.ParentEnvironment, diags diag.Diagnostics) schemas.ParentEnvironmentModel {
+func flattenParentEnvironment(ctx context.Context, parentEnvironment *parentenvironments.ParentEnvironment, diags *diag.Diagnostics) schemas.ParentEnvironmentModel {
 	result := schemas.ParentEnvironmentModel{
 		ResourceModel: schemas.ResourceModel{
 			ID: types.StringValue(parentEnvironment.ID),

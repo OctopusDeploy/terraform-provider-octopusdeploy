@@ -101,6 +101,19 @@ func (r *pollingTentacleDeploymentTargetResource) Update(ctx context.Context, re
 	deploymentTarget := schemas.ExpandPollingTentacleDeploymentTarget(plan)
 	deploymentTarget.ID = state.ID.ValueString()
 
+	// The server resets upgrade locking when the details are left out, so send back what the server has when
+	// tentacle_version_details is not configured.
+	if endpoint, ok := deploymentTarget.Endpoint.(*machines.PollingTentacleEndpoint); ok && endpoint.TentacleVersionDetails == nil {
+		existing, err := machines.GetByID(r.Client, state.SpaceID.ValueString(), state.ID.ValueString())
+		if err != nil {
+			resp.Diagnostics.AddError("unable to load polling tentacle deployment target", err.Error())
+			return
+		}
+		if existingEndpoint, err := machines.ToEndpointResource(existing.Endpoint); err == nil {
+			endpoint.TentacleVersionDetails = existingEndpoint.TentacleVersionDetails
+		}
+	}
+
 	updated, err := machines.Update(r.Client, deploymentTarget)
 	if err != nil {
 		resp.Diagnostics.AddError("unable to update polling tentacle deployment target", err.Error())

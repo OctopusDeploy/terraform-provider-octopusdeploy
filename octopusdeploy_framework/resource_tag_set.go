@@ -98,6 +98,20 @@ func (r *tagSetResource) Update(ctx context.Context, req resource.UpdateRequest,
 	tagSet := expandTagSet(ctx, plan)
 	tagSet.Tags = currentTagSet.Tags
 
+	// Unset optional values are unknown in an update plan; keep what the server has rather than sending defaults.
+	if plan.Description.IsUnknown() {
+		tagSet.Description = currentTagSet.Description
+	}
+	if plan.Scopes.IsUnknown() {
+		tagSet.Scopes = currentTagSet.Scopes
+	}
+	if plan.SortOrder.IsUnknown() {
+		tagSet.SortOrder = currentTagSet.SortOrder
+	}
+	if plan.Type.IsUnknown() {
+		tagSet.Type = currentTagSet.Type
+	}
+
 	updatedTagSet, err := tagsets.Update(r.Client, tagSet)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating tag set", err.Error())

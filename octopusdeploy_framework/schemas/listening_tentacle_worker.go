@@ -16,7 +16,7 @@ func (m ListeningTentacleWorkerSchema) GetResourceSchema() resourceSchema.Schema
 		Attributes: map[string]resourceSchema.Attribute{
 			"id":                GetIdResourceSchema(),
 			"name":              GetNameResourceSchema(true),
-			"space_id":          GetSpaceIdResourceSchema("Listening tentacle worker"),
+			"space_id":          GetSpaceIdRequiresReplaceResourceSchema("Listening tentacle worker"),
 			"is_disabled":       GetOptionalBooleanResourceAttribute("When disabled, worker will not be included in any deployments", false),
 			"machine_policy_id": GetRequiredStringResourceSchema("Select the machine policy"),
 			"uri":               GetRequiredStringResourceSchema("The network address at which the Tentacle can be reached"),

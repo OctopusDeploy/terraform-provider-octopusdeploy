@@ -8,6 +8,7 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -54,7 +55,10 @@ func (r *sshConnectionWorkerResource) Create(ctx context.Context, req resource.C
 		return
 	}
 
-	updateDataFromSSHConnectionWorker(ctx, data, data.SpaceID.ValueString(), createdWorker)
+	resp.Diagnostics.Append(updateDataFromSSHConnectionWorker(ctx, data, createdWorker)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("SSH connection worker created (%s)", data.ID))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -78,12 +82,10 @@ func (r *sshConnectionWorkerResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	if worker.Endpoint.GetCommunicationStyle() != "Ssh" {
-		resp.Diagnostics.AddError("unable to load SSH connection worker", "found resource is not SSH connection worker")
+	resp.Diagnostics.Append(updateDataFromSSHConnectionWorker(ctx, data, worker)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	updateDataFromSSHConnectionWorker(ctx, data, data.SpaceID.ValueString(), worker)
 
 	tflog.Info(ctx, fmt.Sprintf("SSH connection worker read (%s)", worker.GetID()))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
@@ -111,7 +113,10 @@ func (r *sshConnectionWorkerResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	updateDataFromSSHConnectionWorker(ctx, data, state.SpaceID.ValueString(), updatedWorker)
+	resp.Diagnostics.Append(updateDataFromSSHConnectionWorker(ctx, data, updatedWorker)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	tflog.Info(ctx, fmt.Sprintf("SSH connection worker updated (%s)", data.ID))
 
@@ -152,22 +157,37 @@ func createSSHConnectionWorkerResource(ctx context.Context, data *schemas.SSHCon
 	return worker
 }
 
-func updateDataFromSSHConnectionWorker(ctx context.Context, data *schemas.SSHConnectionWorkerResourceModel, spaceId string, worker *machines.Worker) {
+// updateDataFromSSHConnectionWorker writes an API worker into the model. It reports an error for a worker of another
+// type, such as an import of the wrong ID.
+func updateDataFromSSHConnectionWorker(ctx context.Context, data *schemas.SSHConnectionWorkerResourceModel, worker *machines.Worker) diag.Diagnostics {
+	var diags diag.Diagnostics
+
+	endpoint, ok := worker.Endpoint.(*machines.SSHEndpoint)
+	if !ok || endpoint == nil {
+		diags.AddError("unable to load SSH connection worker", "found resource is not SSH connection worker")
+		return diags
+	}
+
 	data.ID = types.StringValue(worker.ID)
-	data.SpaceID = types.StringValue(spaceId)
+	data.SpaceID = types.StringValue(worker.SpaceID)
 	data.Name = types.StringValue(worker.Name)
 	data.IsDisabled = types.BoolValue(worker.IsDisabled)
 	data.MachinePolicyID = types.StringValue(worker.MachinePolicyID)
 	data.WorkerPoolIDs, _ = types.SetValueFrom(ctx, types.StringType, worker.WorkerPoolIDs)
 
-	endpoint := worker.Endpoint.(*machines.SSHEndpoint)
 	data.AccountId = types.StringValue(endpoint.AccountID)
 	data.Host = types.StringValue(endpoint.Host)
 	data.Port = types.Int64Value(int64(endpoint.Port))
 	data.Fingerprint = types.StringValue(endpoint.Fingerprint)
+	data.DotnetPlatform = types.StringValue(endpoint.DotNetCorePlatform)
 	if endpoint.ProxyID != "" {
 		data.ProxyID = types.StringValue(endpoint.ProxyID)
+	} else if data.ProxyID.ValueString() != "" {
+		// The proxy was removed outside Terraform. Keep a configured "" or an unset value as it is.
+		data.ProxyID = types.StringNull()
 	}
+
+	return diags
 }
 
 func (*sshConnectionWorkerResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
