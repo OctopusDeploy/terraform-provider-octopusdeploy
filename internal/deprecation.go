@@ -8,8 +8,7 @@ import (
 )
 
 const (
-	DeprecationReversalsEnvVar             = "TF_OCTOPUS_DEPRECATION_REVERSALS"
-	DeprecationKeyLifecycleRetentionPolicy = "octopusdeploy_lifecycles.retention_policy"
+	DeprecationReversalsEnvVar = "TF_OCTOPUS_DEPRECATION_REVERSALS"
 )
 
 var (
