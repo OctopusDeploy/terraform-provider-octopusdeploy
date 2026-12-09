@@ -213,7 +213,9 @@ func (t *tagTypeResource) Update(ctx context.Context, req resource.UpdateRequest
 	var updatedTag *tagsets.Tag
 	for i := 0; i < len(tagSet.Tags); i++ {
 		if tagSet.Tags[i].ID == state.ID.ValueString() || tagSet.Tags[i].Name == data.Name.ValueString() {
-			tagSet.Tags[i] = schemas.MapFromStateToTag(data)
+			tag := schemas.MapFromStateToTag(data)
+			tag.ID = tagSet.Tags[i].ID
+			tagSet.Tags[i] = tag
 
 			updatedTagSet, err := tagsets.Update(t.Client, tagSet)
 			if err != nil {
