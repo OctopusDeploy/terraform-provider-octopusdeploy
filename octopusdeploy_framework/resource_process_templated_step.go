@@ -122,6 +122,12 @@ func (r *processTemplatedStepResource) ModifyPlan(ctx context.Context, request r
 		return
 	}
 
+	// A template changed in the same apply may not have its new version yet.
+	// Leave template-derived values unknown rather than planning from the old version.
+	if plan.TemplateVersion.IsUnknown() {
+		return
+	}
+
 	spaceId := plan.SpaceID.ValueString()
 	templateId := plan.TemplateID.ValueString()
 	templateVersion := plan.TemplateVersion.ValueInt32()
