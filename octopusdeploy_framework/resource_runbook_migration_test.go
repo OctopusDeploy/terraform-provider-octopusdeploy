@@ -2,11 +2,9 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/runbooks"
-	internaltest "github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/test"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
@@ -15,8 +13,7 @@ import (
 )
 
 func TestRunbookResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
-	internaltest.SkipCI(t, "'octopusdeploy_runbook.runbook1' - expected NoOp, got action(s): [update]")
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resource.Test(t, resource.TestCase{
@@ -32,11 +29,17 @@ func TestRunbookResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 				Config: runbookConfig(name),
 			},
 			{
+				// 0.22.0 state gets a one-time update that drops server defaults; it must not change the server.
+				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
+				Config:                   runbookConfig(name),
+				Check:                    testRunbookServerDefaultsKept(t),
+			},
+			{
 				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 				Config:                   runbookConfig(name),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectResourceAction("octopusdeploy_runbook.runbook1", "NoOp"),
+						plancheck.ExpectEmptyPlan(),
 					},
 				},
 			},
@@ -89,7 +92,7 @@ func updatedRunbookConfig(name string) string {
 
 func testRunbookDestroyed(s *terraform.State) error {
 	for _, rs := range s.RootModule().Resources {
-		if rs.Type != "octopusdeploy_runbook" {
+		if rs.Type == "octopusdeploy_runbook" {
 			runbook, err := runbooks.GetByID(octoClient, octoClient.GetSpaceID(), rs.Primary.ID)
 			if err == nil && runbook != nil {
 				return fmt.Errorf("runbook (%s) still exists", rs.Primary.ID)
@@ -98,6 +101,21 @@ func testRunbookDestroyed(s *terraform.State) error {
 	}
 
 	return nil
+}
+
+func testRunbookServerDefaultsKept(t *testing.T) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		runbookId := s.RootModule().Resources["octopusdeploy_runbook.runbook1"].Primary.ID
+		runbook, err := runbooks.GetByID(octoClient, octoClient.GetSpaceID(), runbookId)
+		if err != nil {
+			return fmt.Errorf("failed to retrieve runbook by ID: %s", err)
+		}
+
+		assert.True(t, runbook.ConnectivityPolicy.AllowDeploymentsToNoTargets, "allow_deployments_to_no_targets should still be true")
+		assert.False(t, runbook.ConnectivityPolicy.ExcludeUnhealthyTargets, "exclude_unhealthy_targets should still be false")
+
+		return nil
+	}
 }
 
 func testRunbookUpdated(t *testing.T, name string) resource.TestCheckFunc {
@@ -114,7 +132,7 @@ func testRunbookUpdated(t *testing.T, name string) resource.TestCheckFunc {
 		assert.Equal(t, runbook.Description, fmt.Sprintf("description %s", name))
 		assert.True(t, runbook.ConnectivityPolicy.AllowDeploymentsToNoTargets, "allow_deployments_to_no_targets should be true")
 		assert.True(t, runbook.ConnectivityPolicy.ExcludeUnhealthyTargets, "exclude_unhealthy_targets should be true")
-		assert.Equal(t, runbook.RunRetentionPolicy.QuantityToKeep, 10)
+		assert.EqualValues(t, 10, runbook.RunRetentionPolicy.QuantityToKeep)
 
 		return nil
 	}

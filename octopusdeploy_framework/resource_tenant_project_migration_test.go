@@ -7,13 +7,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
-	"os"
 	"testing"
 )
 
 func TestTenantProjectResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 	// override the path to check for terraformrc file and test against the real 0.21.1 version
-	os.Setenv("TF_CLI_CONFIG_FILE=", "")
+	useRegistryProviders(t)
 
 	name := acctest.RandStringFromCharSet(20, acctest.CharSetAlpha)
 	resource.Test(t, resource.TestCase{
@@ -32,8 +31,11 @@ func TestTenantProjectResource_UpgradeFromSDK_ToPluginFramework(t *testing.T) {
 				ProtoV6ProviderFactories: ProtoV6ProviderFactories(),
 				Config:                   tenantProjectConfig(name),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
+					// The project gets a one-time update dropping 0.22.0's server defaults from state; the rest must not change.
 					PreApply: []plancheck.PlanCheck{
-						plancheck.ExpectEmptyPlan(),
+						plancheck.ExpectResourceAction("octopusdeploy_tenant_project.project_environment", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("octopusdeploy_tenant.tenant1", plancheck.ResourceActionNoop),
+						plancheck.ExpectResourceAction("octopusdeploy_environment.environment1", plancheck.ResourceActionNoop),
 					},
 				},
 			},
