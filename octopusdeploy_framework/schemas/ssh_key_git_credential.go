@@ -1,10 +1,13 @@
 package schemas
 
 import (
+	"context"
+
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	datasourceSchema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	resourceSchema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 )
 
@@ -24,8 +27,13 @@ func (s SshKeyGitCredentialSchema) GetResourceSchema() resourceSchema.Schema {
 			"description": util.ResourceString().Optional().Computed().Default("").Description("The description of this Git Credential.").Build(),
 			"username": util.ResourceString().
 				Optional().
-				Description("The username for the Git credential.").
+				Description("The username for the Git credential. The server cannot clear a username, so if you remove this value, Terraform replaces the Git credential.").
 				Validators(stringvalidator.LengthAtLeast(1)).
+				PlanModifiers(stringplanmodifier.RequiresReplaceIf(
+					requiresReplaceIfUsernameRemoved,
+					"If you remove the username, Terraform replaces the Git credential.",
+					"If you remove the username, Terraform replaces the Git credential.",
+				)).
 				Build(),
 			"private_key": util.ResourceString().
 				Required().
@@ -47,6 +55,12 @@ func (s SshKeyGitCredentialSchema) GetResourceSchema() resourceSchema.Schema {
 			"repository_restrictions": gitCredentialRepositoryRestrictionAttribute(),
 		},
 	}
+}
+
+// requiresReplaceIfUsernameRemoved replaces the Git credential when the username changes from a value to null,
+// because the server keeps the current username when it gets an empty username.
+func requiresReplaceIfUsernameRemoved(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	resp.RequiresReplace = !req.StateValue.IsNull() && req.PlanValue.IsNull()
 }
 
 func (s SshKeyGitCredentialSchema) GetDatasourceSchema() datasourceSchema.Schema {

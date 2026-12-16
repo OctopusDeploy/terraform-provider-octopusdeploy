@@ -27,7 +27,7 @@ Manages a Git credential that uses an SSH key in Octopus Deploy.
 - `passphrase` (String, Sensitive) The passphrase for an encrypted private key.
 - `repository_restrictions` (Attributes) Sets the repository restrictions associated with the Git credential. (see [below for nested schema](#nestedatt--repository_restrictions))
 - `space_id` (String) The space ID associated with this Git Credential.
-- `username` (String) The username for the Git credential.
+- `username` (String) The username for the Git credential. The server cannot clear a username, so if you remove this value, Terraform replaces the Git credential.
 
 ### Read-Only
 

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/core"
-	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/credentials"
+	credentialsv2 "github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/credentials/v2"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
@@ -75,7 +75,7 @@ func (s *sshKeyGitCredentialResource) Create(ctx context.Context, req resource.C
 		"description": plan.Description.ValueString(),
 	})
 
-	createdGitCredential, err := credentials.AddV2(s.Client, expandSshKeyGitCredential(&plan))
+	createdGitCredential, err := credentialsv2.Add(s.Client, expandSshKeyGitCredentialCreateCommand(&plan))
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating SSH key Git credential", err.Error())
 		return
@@ -106,7 +106,7 @@ func (s *sshKeyGitCredentialResource) Read(ctx context.Context, req resource.Rea
 		return
 	}
 
-	gitCredential, err := credentials.GetByIDV2(s.Client, state.SpaceID.ValueString(), state.ID.ValueString())
+	gitCredential, err := credentialsv2.GetByID(s.Client, state.SpaceID.ValueString(), state.ID.ValueString())
 	if err != nil {
 		if err := errors.ProcessApiErrorV2(ctx, resp, state, err, "SSH key git credential"); err != nil {
 			resp.Diagnostics.AddError("Error reading SSH key Git credential", err.Error())
@@ -129,7 +129,7 @@ func (s *sshKeyGitCredentialResource) Update(ctx context.Context, req resource.U
 		return
 	}
 
-	updatedGitCredential, err := credentials.UpdateV2(s.Client, expandSshKeyGitCredential(&plan))
+	updatedGitCredential, err := credentialsv2.Update(s.Client, expandSshKeyGitCredentialModifyCommand(&plan))
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating SSH key Git credential", err.Error())
 		return
@@ -150,47 +150,67 @@ func (s *sshKeyGitCredentialResource) Delete(ctx context.Context, req resource.D
 		return
 	}
 
-	err := credentials.DeleteByID(s.Client, state.SpaceID.ValueString(), state.ID.ValueString())
+	err := credentialsv2.DeleteByID(s.Client, state.SpaceID.ValueString(), state.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError("Error deleting SSH key Git credential", err.Error())
 		return
 	}
 }
 
-func expandSshKeyGitCredential(model *sshKeyGitCredentialResourceModel) *credentials.Resource {
-	sshKey := credentials.NewSshKey(core.NewSensitiveValue(model.PrivateKey.ValueString()))
-	sshKey.Username = model.Username.ValueString()
-	sshKey.KeyName = model.KeyName.ValueString()
-	if !model.Passphrase.IsNull() {
-		sshKey.Passphrase = core.NewSensitiveValue(model.Passphrase.ValueString())
+func expandSshKeyGitCredentialCreateCommand(model *sshKeyGitCredentialResourceModel) *credentialsv2.CreateCommand {
+	return &credentialsv2.CreateCommand{
+		SpaceID:                model.SpaceID.ValueString(),
+		Name:                   model.Name.ValueString(),
+		Description:            model.Description.ValueString(),
+		Details:                expandSshKeyInput(model),
+		RepositoryRestrictions: expandGitCredentialRepositoryRestrictions(model.RepositoryRestrictions),
 	}
-
-	gitCredential := credentials.NewResource(model.Name.ValueString(), sshKey)
-	gitCredential.ID = model.ID.ValueString()
-	gitCredential.Description = model.Description.ValueString()
-	gitCredential.SpaceID = model.SpaceID.ValueString()
-	gitCredential.RepositoryRestrictions = expandGitCredentialRepositoryRestrictions(model.RepositoryRestrictions)
-
-	return gitCredential
 }
 
-func setSshKeyGitCredential(ctx context.Context, model *sshKeyGitCredentialResourceModel, resource *credentials.Resource) diag.Diagnostics {
+func expandSshKeyGitCredentialModifyCommand(model *sshKeyGitCredentialResourceModel) *credentialsv2.ModifyCommand {
+	return &credentialsv2.ModifyCommand{
+		SpaceID:                model.SpaceID.ValueString(),
+		ID:                     model.ID.ValueString(),
+		Name:                   model.Name.ValueString(),
+		Description:            model.Description.ValueString(),
+		Details:                expandSshKeyInput(model),
+		RepositoryRestrictions: expandGitCredentialRepositoryRestrictions(model.RepositoryRestrictions),
+	}
+}
+
+func expandSshKeyInput(model *sshKeyGitCredentialResourceModel) credentialsv2.SshKeyInput {
+	// Always send the key name. An empty key name tells the server to clear the current key name.
+	keyName := model.KeyName.ValueString()
+
+	sshKeyInput := credentialsv2.SshKeyInput{
+		Username:   model.Username.ValueString(),
+		PrivateKey: core.NewSensitiveValue(model.PrivateKey.ValueString()),
+		KeyName:    &keyName,
+	}
+	if !model.Passphrase.IsNull() {
+		sshKeyInput.Passphrase = core.NewSensitiveValue(model.Passphrase.ValueString())
+	}
+
+	return sshKeyInput
+}
+
+func setSshKeyGitCredential(ctx context.Context, model *sshKeyGitCredentialResourceModel, gitCredential *credentialsv2.GitCredential) diag.Diagnostics {
 	diags := diag.Diagnostics{}
 
-	sshKey, ok := resource.Details.(*credentials.SshKey)
+	sshKey, ok := gitCredential.Details.(*credentialsv2.SshKeyDetails)
 	if !ok || sshKey == nil {
-		diags.AddError("Unexpected Git credential type", fmt.Sprintf("The Git credential '%s' is not an SSH key Git credential. Use the 'octopusdeploy_git_credential' resource for other Git credential types.", resource.GetID()))
+		diags.AddError("Unexpected Git credential type", fmt.Sprintf("The Git credential '%s' is not an SSH key Git credential. Use the 'octopusdeploy_git_credential' resource for other Git credential types.", gitCredential.ID))
 		return diags
 	}
 
-	model.ID = types.StringValue(resource.GetID())
-	model.SpaceID = types.StringValue(resource.SpaceID)
-	model.Name = types.StringValue(resource.GetName())
-	model.Description = types.StringValue(resource.Description)
+	model.ID = types.StringValue(gitCredential.ID)
+	model.SpaceID = types.StringValue(gitCredential.SpaceID)
+	model.Name = types.StringValue(gitCredential.Name)
+	model.Description = types.StringValue(gitCredential.Description)
 	// Note: We don't set the private key or the passphrase here as they're sensitive and not returned by the API
 	model.Username = util.StringOrNull(sshKey.Username)
 	model.KeyName = util.StringOrNull(sshKey.KeyName)
-	model.RepositoryRestrictions = flattenGitCredentialRepositoryRestrictions(ctx, resource.RepositoryRestrictions)
+	model.RepositoryRestrictions = flattenGitCredentialRepositoryRestrictions(ctx, gitCredential.RepositoryRestrictions)
 
 	return diags
 }

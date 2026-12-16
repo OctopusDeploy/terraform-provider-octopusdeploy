@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"testing"
 )
 
@@ -31,14 +32,38 @@ func TestSshKeyGitCredentialBasic(t *testing.T) {
 					resource.TestCheckResourceAttr(resourceName, "repository_restrictions.enabled", "false"),
 					resource.TestCheckResourceAttr(resourceName, "repository_restrictions.allowed_repositories.#", "0"),
 				),
-				Config: testSshKeyGitCredential(localName, name, "first-key", privateKey),
+				Config: testSshKeyGitCredential(localName, name, "git", "first-key", privateKey),
 			},
 			{
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttr(resourceName, "name", name),
 					resource.TestCheckResourceAttr(resourceName, "key_name", "second-key"),
 				),
-				Config: testSshKeyGitCredential(localName, name, "second-key", privateKey),
+				Config: testSshKeyGitCredential(localName, name, "git", "second-key", privateKey),
+			},
+			{
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(resourceName, "username", "git"),
+					resource.TestCheckNoResourceAttr(resourceName, "key_name"),
+				),
+				Config: testSshKeyGitCredential(localName, name, "git", "", privateKey),
+			},
+			{
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(resourceName, plancheck.ResourceActionReplace),
+					},
+				},
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr(resourceName, "username"),
+					resource.TestCheckNoResourceAttr(resourceName, "key_name"),
+				),
+				Config: testSshKeyGitCredential(localName, name, "", "", privateKey),
 			},
 			{
 				ResourceName:            resourceName,
@@ -50,14 +75,22 @@ func TestSshKeyGitCredentialBasic(t *testing.T) {
 	})
 }
 
-func testSshKeyGitCredential(localName string, name string, keyName string, privateKey string) string {
+// testSshKeyGitCredential leaves out username and key_name when their values are empty.
+func testSshKeyGitCredential(localName string, name string, username string, keyName string, privateKey string) string {
+	optionalAttributes := ""
+	if username != "" {
+		optionalAttributes += fmt.Sprintf("username = \"%s\"\n", username)
+	}
+	if keyName != "" {
+		optionalAttributes += fmt.Sprintf("key_name = \"%s\"\n", keyName)
+	}
+
 	return fmt.Sprintf(`resource "octopusdeploy_ssh_key_git_credential" "%s" {
 		name        = "%s"
-		username    = "git"
-		key_name    = "%s"
+		%s
 		private_key = <<EOT
 %sEOT
-	}`, localName, name, keyName, privateKey)
+	}`, localName, name, optionalAttributes, privateKey)
 }
 
 func testSshKeyGitCredentialPrivateKey(t *testing.T) string {
