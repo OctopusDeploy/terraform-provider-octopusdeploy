@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/credentials"
+	"github.com/OctopusDeploy/go-octopusdeploy/v2/pkg/resources"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -76,7 +77,15 @@ func (g *gitCredentialsDataSource) Read(ctx context.Context, req datasource.Read
 
 	spaceID := data.SpaceID.ValueString()
 
-	existingGitCredentials, err := credentials.Get(g.Client, spaceID, query)
+	// The v1 API fails when the space contains an SSH key Git credential.
+	// Older servers do not have the v2 API, but they also do not support SSH key Git credentials, so the v1 API is safe for them.
+	var existingGitCredentials *resources.Resources[*credentials.Resource]
+	var err error
+	if g.Config.IsVersionSameOrGreaterThan("2026.3") {
+		existingGitCredentials, err = credentials.GetV2(g.Client, spaceID, query)
+	} else {
+		existingGitCredentials, err = credentials.Get(g.Client, spaceID, query)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError("Unable to query git credentials", err.Error())
 		return
@@ -134,8 +143,11 @@ func FlattenGitCredential(ctx context.Context, credential *credentials.Resource)
 		Type:        types.StringValue(string(credential.Details.Type())),
 	}
 
-	if usernamePassword, ok := credential.Details.(*credentials.UsernamePassword); ok {
-		model.Username = types.StringValue(usernamePassword.Username)
+	switch details := credential.Details.(type) {
+	case *credentials.UsernamePassword:
+		model.Username = types.StringValue(details.Username)
+	case *credentials.SshKey:
+		model.Username = types.StringValue(details.Username)
 	}
 
 	if credential.RepositoryRestrictions != nil {
