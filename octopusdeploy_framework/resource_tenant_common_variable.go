@@ -57,11 +57,7 @@ func (t *tenantCommonVariableResource) Configure(_ context.Context, req resource
 }
 
 func (t *tenantCommonVariableResource) supportsV2() bool {
-	if t.Config == nil || t.Config.FeatureToggles == nil {
-		// If we can't check feature toggles, the server is too old for V2
-		return false
-	}
-	return t.Config.FeatureToggleEnabled("CommonVariableScopingFeatureToggle")
+	return supportsTenantVariablesV2(t.Config)
 }
 
 func isCompositeID(id string) bool {
