@@ -7,7 +7,6 @@ import (
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/internal/errors"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/schemas"
 	"github.com/OctopusDeploy/terraform-provider-octopusdeploy/octopusdeploy_framework/util"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -30,11 +29,6 @@ type gitCredentialResourceModel struct {
 	RepositoryRestrictions *gitCredentialRepositoryRestrictionResourceModel `tfsdk:"repository_restrictions"`
 
 	schemas.ResourceModel
-}
-
-type gitCredentialRepositoryRestrictionResourceModel struct {
-	Enabled             types.Bool `tfsdk:"enabled"`
-	AllowedRepositories types.Set  `tfsdk:"allowed_repositories"`
 }
 
 func NewGitCredentialResource() resource.Resource {
@@ -169,16 +163,7 @@ func expandGitCredential(model *gitCredentialResourceModel) *credentials.Resourc
 		gitCredential.SpaceID = model.SpaceID.ValueString()
 	}
 
-	if model.RepositoryRestrictions != nil {
-		var allowedRepositories = make([]string, 0, len(model.RepositoryRestrictions.AllowedRepositories.Elements()))
-		for _, url := range model.RepositoryRestrictions.AllowedRepositories.Elements() {
-			allowedRepositories = append(allowedRepositories, url.(types.String).ValueString())
-		}
-		gitCredential.RepositoryRestrictions = &credentials.RepositoryRestrictions{Enabled: model.RepositoryRestrictions.Enabled.ValueBool(), AllowedRepositories: allowedRepositories}
-	} else {
-		//Default to disabled if state doesn't have it
-		gitCredential.RepositoryRestrictions = &credentials.RepositoryRestrictions{Enabled: false, AllowedRepositories: []string{}}
-	}
+	gitCredential.RepositoryRestrictions = expandGitCredentialRepositoryRestrictions(model.RepositoryRestrictions)
 
 	tflog.Debug(context.Background(), "Expanded Git credential", map[string]interface{}{
 		"id":          gitCredential.ID,
@@ -221,27 +206,7 @@ func setGitCredential(ctx context.Context, model *gitCredentialResourceModel, re
 		})
 	}
 
-	if resource.RepositoryRestrictions != nil {
-		var allowedRepositories = make([]string, 0, len(resource.RepositoryRestrictions.AllowedRepositories))
-		for _, id := range resource.RepositoryRestrictions.AllowedRepositories {
-			allowedRepositories = append(allowedRepositories, id)
-		}
-		repositoriesList, _ := types.SetValueFrom(
-			ctx,
-			types.StringType,
-			allowedRepositories,
-		)
-
-		model.RepositoryRestrictions = &gitCredentialRepositoryRestrictionResourceModel{
-			Enabled:             types.BoolValue(resource.RepositoryRestrictions.Enabled),
-			AllowedRepositories: repositoriesList,
-		}
-	} else { //Default to disabled if resource doesn't have it
-		model.RepositoryRestrictions = &gitCredentialRepositoryRestrictionResourceModel{
-			Enabled:             types.BoolValue(false),
-			AllowedRepositories: types.SetValueMust(types.StringType, make([]attr.Value, 0)),
-		}
-	}
+	model.RepositoryRestrictions = flattenGitCredentialRepositoryRestrictions(ctx, resource.RepositoryRestrictions)
 
 	tflog.Debug(ctx, "Git credential state set", map[string]interface{}{
 		"id":                      model.ID.ValueString(),

@@ -118,6 +118,8 @@ func (p *octopusDeployFrameworkProvider) Resources(ctx context.Context) []func()
 		NewCommunityStepTemplateResource,
 		NewGitCredentialResource,
 		NewPlatformHubGitCredentialResource,
+		NewPlatformHubSshKeyGitCredentialResource,
+		NewSshKeyGitCredentialResource,
 		NewPlatformHubAwsAccountResource,
 		NewPlatformHubAwsOpenIDConnectAccountResource,
 		NewPlatformHubAzureOidcAccountResource,
