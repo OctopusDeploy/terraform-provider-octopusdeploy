@@ -2,11 +2,14 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
+
+const templatedStepScriptBody = "echo '1.#{Moves.One} ... 2.#{Moves.Two} ... 3.?'"
 
 func TestAccOctopusDeployProcessTemplatedStep(t *testing.T) {
 	paramDefaultValue := acctest.RandStringFromCharSet(4, acctest.CharSetAlpha)
@@ -22,6 +25,11 @@ func TestAccOctopusDeployProcessTemplatedStep(t *testing.T) {
 		"Moves.One": acctest.RandStringFromCharSet(3, acctest.CharSetAlpha),
 		"Moves.Two": acctest.RandStringFromCharSet(3, acctest.CharSetAlpha),
 	}
+
+	updatedTemplatedStepScriptBody := "echo 'updated body'"
+	updatedScenario := scenario
+	updatedScenario.config = strings.Replace(scenario.config, templatedStepScriptBody, updatedTemplatedStepScriptBody, 1)
+	qualifiedName := fmt.Sprintf("octopusdeploy_process_templated_step.%s", step)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy:             testAccProjectCheckDestroy,
@@ -40,6 +48,14 @@ func TestAccOctopusDeployProcessTemplatedStep(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testCheckResourceProcessTemplatedStepAttributes(step, allParameters, make(map[string]string)),
 					testCheckResourceProcessStepOfTypeExists("octopusdeploy_process_templated_step"),
+				),
+			},
+			{
+				// Only the template changes so the step must pick up the new version in the same apply
+				Config: testAccProcessTemplatedStepConfiguration(updatedScenario, step, allParameters),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(qualifiedName, "template_version", "1"),
+					resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", updatedTemplatedStepScriptBody),
 				),
 			},
 		},
@@ -91,7 +107,7 @@ func testCheckResourceProcessTemplatedStepAttributes(step string, parameters map
 		resource.TestCheckResourceAttr(qualifiedName, "properties.Octopus.Action.TargetRoles", "role-one"),
 		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptSource", "Inline"),
 		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.Syntax", "Bash"),
-		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", "echo '1.#{Moves.One} ... 2.#{Moves.Two} ... 3.?'"),
+		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", templatedStepScriptBody),
 		resource.TestCheckResourceAttr(qualifiedName, "execution_properties.Octopus.Action.RunOnServer", "True"),
 	}
 	for key, value := range parameters {
@@ -148,7 +164,7 @@ func newProcessTemplatedStepTestDependenciesConfiguration(scenario string, param
 			},
 		  ]	
 		  properties = {
-			"Octopus.Action.Script.ScriptBody" : "echo '1.#{Moves.One} ... 2.#{Moves.Two} ... 3.?'"
+			"Octopus.Action.Script.ScriptBody" : "%s"
 			"Octopus.Action.Script.ScriptSource" : "Inline"
 			"Octopus.Action.Script.Syntax" : "Bash"
 		  }
@@ -176,6 +192,7 @@ func newProcessTemplatedStepTestDependenciesConfiguration(scenario string, param
 		template,
 		template,
 		paramDefaultValue,
+		templatedStepScriptBody,
 		projectGroup,
 		projectGroup,
 		project,

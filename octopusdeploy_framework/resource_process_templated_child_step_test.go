@@ -2,11 +2,14 @@ package octopusdeploy_framework
 
 import (
 	"fmt"
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
-	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"strings"
 	"testing"
+
+	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
+
+const templatedChildStepScriptBody = "echo 'Children: #{Child.One}, #{Child.Two}'"
 
 func TestAccOctopusDeployProcessTemplatedChildStep(t *testing.T) {
 	paramDefaultValue := acctest.RandStringFromCharSet(4, acctest.CharSetAlpha)
@@ -22,6 +25,11 @@ func TestAccOctopusDeployProcessTemplatedChildStep(t *testing.T) {
 		"Child.One": acctest.RandStringFromCharSet(3, acctest.CharSetAlpha),
 		"Child.Two": acctest.RandStringFromCharSet(3, acctest.CharSetAlpha),
 	}
+
+	updatedTemplatedChildStepScriptBody := "echo 'updated body'"
+	updatedScenario := scenario
+	updatedScenario.config = strings.Replace(scenario.config, templatedChildStepScriptBody, updatedTemplatedChildStepScriptBody, 1)
+	qualifiedName := fmt.Sprintf("octopusdeploy_process_templated_child_step.%s", step)
 
 	resource.Test(t, resource.TestCase{
 		CheckDestroy:             testAccProjectCheckDestroy,
@@ -40,6 +48,14 @@ func TestAccOctopusDeployProcessTemplatedChildStep(t *testing.T) {
 				Check: resource.ComposeTestCheckFunc(
 					testCheckResourceProcessTemplatedChildStepAttributes(step, allParameters, make(map[string]string)),
 					testCheckResourceProcessChildStepOfTypeExists("octopusdeploy_process_templated_child_step"),
+				),
+			},
+			{
+				// Only the template changes so the step must pick up the new version in the same apply
+				Config: testAccProcessTemplatedChildStepConfiguration(updatedScenario, step, allParameters),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(qualifiedName, "template_version", "1"),
+					resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", updatedTemplatedChildStepScriptBody),
 				),
 			},
 		},
@@ -89,7 +105,7 @@ func testCheckResourceProcessTemplatedChildStepAttributes(step string, parameter
 		resource.TestCheckResourceAttr(qualifiedName, "type", "Octopus.Script"),
 		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptSource", "Inline"),
 		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.Syntax", "Bash"),
-		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", "echo 'Children: #{Child.One}, #{Child.Two}'"),
+		resource.TestCheckResourceAttr(qualifiedName, "template_properties.Octopus.Action.Script.ScriptBody", templatedChildStepScriptBody),
 		resource.TestCheckResourceAttr(qualifiedName, "execution_properties.Octopus.Action.RunOnServer", "True"),
 	}
 	for key, value := range parameters {
@@ -149,7 +165,7 @@ func newProcessTemplatedChildStepTestDependenciesConfiguration(scenario string, 
 			},
 		  ]	
 		  properties = {
-			"Octopus.Action.Script.ScriptBody" : "echo 'Children: #{Child.One}, #{Child.Two}'"
+			"Octopus.Action.Script.ScriptBody" : "%s"
 			"Octopus.Action.Script.ScriptSource" : "Inline"
 			"Octopus.Action.Script.Syntax" : "Bash"
 		  }
@@ -192,6 +208,7 @@ func newProcessTemplatedChildStepTestDependenciesConfiguration(scenario string, 
 		template,
 		template,
 		paramDefaultValue,
+		templatedChildStepScriptBody,
 		projectGroup,
 		projectGroup,
 		project,
