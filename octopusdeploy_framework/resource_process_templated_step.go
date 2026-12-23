@@ -123,8 +123,17 @@ func (r *processTemplatedStepResource) ModifyPlan(ctx context.Context, request r
 	}
 
 	spaceId := plan.SpaceID.ValueString()
+
+	if plan.TemplateID.IsUnknown() {
+		return
+	}
 	templateId := plan.TemplateID.ValueString()
+
+	if plan.TemplateVersion.IsUnknown() {
+		return
+	}
 	templateVersion := plan.TemplateVersion.ValueInt32()
+
 
 	var template *actiontemplates.ActionTemplate
 	template, diags = loadActionTemplate(r.Config.Client, spaceId, templateId, templateVersion)

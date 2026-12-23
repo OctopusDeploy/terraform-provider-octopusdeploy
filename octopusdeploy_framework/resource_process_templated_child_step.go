@@ -121,7 +121,15 @@ func (r *processTemplatedChildStepResource) ModifyPlan(ctx context.Context, requ
 	}
 
 	spaceId := plan.SpaceID.ValueString()
+
+	if plan.TemplateID.IsUnknown() {
+		return
+	}
 	templateId := plan.TemplateID.ValueString()
+
+	if plan.TemplateVersion.IsUnknown() {
+		return
+	}
 	templateVersion := plan.TemplateVersion.ValueInt32()
 
 	var template *actiontemplates.ActionTemplate
